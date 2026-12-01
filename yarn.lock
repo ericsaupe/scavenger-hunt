@@ -456,10 +456,10 @@ compress.js@^2.1.2:
   resolved "https://registry.yarnpkg.com/compress.js/-/compress.js-2.1.2.tgz#982039a88a86762eba2cbab130a2ab8028fe587a"
   integrity sha512-DBb6M4wwe0rRAPeiKQ8HJrWuocVppUw9Qte4rEXiDrc5X3TrzeRKLzpvSE9oZ0Nd4HTXSSFphj3/XWwuptkQqw==
 
-daisyui@^5.7.50:
-  version "5.7.50"
-  resolved "https://registry.yarnpkg.com/daisyui/-/daisyui-5.7.50.tgz#4f282eb62bd2427f48c994044c715ec83d65e25a"
-  integrity sha512-+/LRqnTCoc7s/bJEKKwtJSwzeXCVdAmRdNmZeZzgHCaQ9PJyl7j+2V2U32GQDMyD+VDkP9e/+JGoC72Y1hLk7w==
+daisyui@^5.8.3:
+  version "5.8.3"
+  resolved "https://registry.yarnpkg.com/daisyui/-/daisyui-5.8.3.tgz#477e78f9d84f4457fe60cb8461283c3c6aa46fcd"
+  integrity sha512-BCMsfKOgxxYWt4tYezGkn9VR/4IUqtnPFRSBvBjavI3n8sfk2t0CE1oGk4yQJSsd5x6beT1oGZt/WUvVeEP40g==
 
 detect-libc@^1.0.3:
   version "1.0.3"
