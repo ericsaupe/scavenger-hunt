@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe LeadChangeJob, :test_queue_adapter do
   include ActiveSupport::Testing::TimeHelpers
 
-  let(:hunt) { create(:hunt) }
+  let(:hunt) { create(:hunt, lead_notifications: true) }
   let(:items) { hunt.items.order(:id).to_a }
   let!(:reds) { create(:team, hunt:, name: "Reds") }
   let!(:blues) { create(:team, hunt:, name: "Blues") }
@@ -64,6 +64,17 @@ RSpec.describe LeadChangeJob, :test_queue_adapter do
     expect(WebPush).to have_received(:payload_send).twice
     expect(pushed_messages.last["title"]).to eq("Blues takes the lead")
     expect(hunt.reload).to have_attributes(leading_team_id: blues.id, lead_recheck_at: nil)
+  end
+
+  it "stays quiet when the organizer left lead notifications off" do
+    hunt.update!(lead_notifications: false)
+    create(:push_subscription, hunt:)
+    find(reds, items.first)
+
+    described_class.perform_now(hunt)
+
+    expect(WebPush).not_to have_received(:payload_send)
+    expect(hunt.reload).to have_attributes(leading_team_id: nil, lead_announced_at: nil)
   end
 
   it "does not give away a hidden leaderboard" do

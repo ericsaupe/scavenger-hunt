@@ -99,6 +99,19 @@ RSpec.describe "Push subscriptions" do
       expect(response.body).not_to include('data-testid="notification-settings"')
     end
 
+    it "only offers lead changes when the organizer turned them on" do
+      get "/scavenger_hunts/#{hunt.code}"
+      expect(response.body).not_to include('name="notify_lead_change"')
+      expect(response.body).not_to include("Lead changes")
+      expect(response.body).not_to include("takes the lead")
+
+      hunt.update!(lead_notifications: true)
+      get "/scavenger_hunts/#{hunt.code}"
+      expect(response.body).to include('name="notify_lead_change"')
+      expect(response.body).to include("Lead changes")
+      expect(response.body).to include("when a team takes the lead")
+    end
+
     it "renders this phone's preferences into the settings list" do
       create(:push_subscription, hunt:, user_id: "phone-1", notify_show: false)
 
