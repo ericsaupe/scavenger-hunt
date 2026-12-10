@@ -9,7 +9,7 @@
     <div hidden data-push-settings-target="toggles">
       <p class="mt-1 text-sm text-ink-soft">Pick what this phone gets told about.</p>
       <ul class="mt-4 divide-y divide-base-300">
-        <% push_preference_options.each do |preference, (label, hint)| %>
+        <% push_preference_options(hunt).each do |preference, (label, hint)| %>
           <li>
             <label class="flex cursor-pointer items-center justify-between gap-4 py-3">
               <span>

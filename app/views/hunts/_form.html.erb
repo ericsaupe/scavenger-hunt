@@ -37,6 +37,13 @@
           <%= f.check_box :lock_results, class: "toggle toggle-primary", data: {test: "lock-results-switch"} %>
         <% end %>
       </div>
+      <%= f.label :lead_notifications, class: "flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-base-300 px-4 py-3" do %>
+        <span>
+          <span class="block font-semibold">Lead-change notifications</span>
+          <span class="block text-sm text-ink-soft">Tell phones when a new team takes first place. Leave off to keep the standings a surprise.</span>
+        </span>
+        <%= f.check_box :lead_notifications, class: "toggle toggle-primary" %>
+      <% end %>
       <% if Flipper.enabled?(:chat) %>
         <%= f.label :chat_enabled, class: "flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-base-300 px-4 py-3" do %>
           <span>

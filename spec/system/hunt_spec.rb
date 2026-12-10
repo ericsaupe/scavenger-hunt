@@ -48,6 +48,16 @@ RSpec.describe "Hunts" do
       expect(hunt.lock_results).to be_truthy
       expect(hunt.lock_password).to be_present
     end
+
+    it "turns on lead-change notifications when creating a hunt" do
+      visit new_hunt_path(template: "Christmas Light Spectacle")
+      expect(page).to have_unchecked_field("hunt_lead_notifications", visible: :all)
+      find("label[for='hunt_lead_notifications']").click
+      click_on "Create hunt"
+
+      expect(page).to have_text("Pick your team")
+      expect(Hunt.last.lead_notifications).to be(true)
+    end
   end
 
   context "with a hunt started" do

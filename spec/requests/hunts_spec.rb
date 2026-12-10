@@ -74,6 +74,14 @@ RSpec.describe "Hunts" do
     expect(hunt.items).not_to be_empty
   end
 
+  it "keeps lead changes quiet unless the organizer turns them on" do
+    post "/scavenger_hunts", params: {hunt: {template: "Neighborhood Navigator", name: "Quiet"}}
+    expect(Hunt.last.lead_notifications).to be(false)
+
+    post "/scavenger_hunts", params: {hunt: {template: "Neighborhood Navigator", name: "Chatty", lead_notifications: "1"}}
+    expect(Hunt.last.lead_notifications).to be(true)
+  end
+
   it "only creates hunts from templates that exist" do
     ["Popular Templates", "Load Hunts", ""].each do |template|
       expect { post "/scavenger_hunts", params: {hunt: {template:}} }.not_to change { [Hunt.count, Templater.templates.size] }

@@ -7,6 +7,8 @@ class LeadChangeJob < ApplicationJob
   discard_on ActiveJob::DeserializationError
 
   def perform(hunt)
+    return unless hunt.lead_notifications?
+
     leader, score = hunt.with_lock { reserve_announcement(hunt) }
     return if leader.nil?
 
