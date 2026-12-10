@@ -87,6 +87,38 @@ RSpec.describe "Bonus points" do
     expect(page).to have_field("Reason (optional)", with: "Tidiest base")
   end
 
+  it "fits sixteen bonuses with long names and reasons on the big screen" do
+    long_team = create(:team, hunt:, name: "The Extraordinarily Long Named Otters")
+    teams = [leaders, chasers, long_team]
+    16.times do |i|
+      create(:score_adjustment, team: teams[i % 3], points: i.even? ? i + 1 : -(i + 1), reason: (i % 4).zero? ? "x" * 60 : "Helped another team")
+    end
+    emulate_viewport(1280, 720)
+
+    visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+    expect(page).to have_css("[data-testid='bonus-entry']", count: 16)
+    sleep 0.6
+
+    layout = page.evaluate_script(<<~JS)
+      (() => {
+        const entries = [...document.querySelectorAll("[data-testid='bonus-entry']")]
+        const texts = entries.flatMap((entry) => [...entry.querySelectorAll("p")])
+        return {
+          lowest: Math.max(...entries.map((entry) => entry.getBoundingClientRect().bottom)),
+          rightmost: Math.max(...entries.map((entry) => entry.getBoundingClientRect().right)),
+          height: innerHeight,
+          width: innerWidth,
+          scrolls: document.documentElement.scrollHeight > innerHeight + 1,
+          spills: texts.some((text) => text.scrollWidth > text.clientWidth + 1 && getComputedStyle(text).textOverflow !== "ellipsis")
+        }
+      })()
+    JS
+    expect(layout["lowest"]).to be <= layout["height"]
+    expect(layout["rightmost"]).to be <= layout["width"]
+    expect(layout["scrolls"]).to be(false)
+    expect(layout["spills"]).to be(false)
+  end
+
   it "explains why it won't add zero points" do
     take_the_remote
 
