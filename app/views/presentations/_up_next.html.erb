@@ -17,6 +17,8 @@
               <span class="block truncate text-sm text-white/60">
                 <% if slide.is_a?(Presentation::TitleCard) %>
                   Item, <%= pluralize(slide.found_count, "team") %>
+                <% elsif slide.is_a?(Presentation::Bonus) %>
+                  <%= slide.subtitle %>
                 <% elsif slide.is_a?(Presentation::Finale) %>
                   Winner reveal<%= ", sealed" if slide.sealed? %>
                 <% else %>

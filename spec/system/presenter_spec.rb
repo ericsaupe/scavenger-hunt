@@ -27,7 +27,7 @@ RSpec.describe "Presenter" do
   it "shows the slide without controls on the big screen and follows the remote" do
     visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
 
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     expect(page).to have_css("video:not([autoplay])[playsinline][preload='metadata']")
     expect(page).not_to have_button("Previous")
     expect(page).not_to have_css("[data-testid='vote-menu']")
@@ -44,7 +44,7 @@ RSpec.describe "Presenter" do
     expect(video_paused?).to be(true)
 
     hunt.reload.present!("submission:#{@photo.id}")
-    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 6")
     expect(page).to have_css("img#submission_#{@photo.id}_photo")
   end
 
@@ -113,7 +113,7 @@ RSpec.describe "Presenter" do
     expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 6")
     expect(page).to have_current_path("/scavenger_hunts/#{hunt.code}/presenter/remote")
     expect(hunt.reload.presentation_slide).to eq("item:#{hunt.items.second.id}")
   end
@@ -126,7 +126,7 @@ RSpec.describe "Presenter" do
     using_session(:big_screen) do
       visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
       expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
-      expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 5")
+      expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 6")
       expect(page).to have_css("[data-testid='title-card']", text: /next up/i)
       expect(page).to have_css("[data-testid='title-card']", text: hunt.items.first.name)
       expect(page).to have_css("[data-testid='title-card-summary']", text: "Found by 1 of 1 team, #{points} #{"point".pluralize(points)} each")
@@ -139,22 +139,22 @@ RSpec.describe "Presenter" do
     expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     using_session(:big_screen) do
-      expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+      expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
       expect(page).to have_css("figure#submission_#{@video.id}_print.print-enter video")
       expect(page).to have_css("link[rel='preload'][as='image'][href='#{@photo.large_variant_url}']", visible: false)
     end
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 6")
     using_session(:big_screen) do
       expect(page).to have_css("#item_#{hunt.items.second.id}_card.print-enter", text: hunt.items.second.name)
       expect(page).to have_css("link[rel='preload'][as='image'][href='#{@photo.large_variant_url}']", visible: false)
     end
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 6")
     using_session(:big_screen) do
       expect(page).to have_css("figure#submission_#{@photo.id}_print.print-enter img#submission_#{@photo.id}_photo")
       expect(page).to have_no_css(".print-pending")
@@ -185,7 +185,14 @@ RSpec.describe "Presenter" do
     end
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Finale 5 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Bonus points 5 of 6")
+    expect(page).to have_css("[data-testid='current-item']", text: "Bonus points")
+    using_session(:big_screen) do
+      expect(page).to have_css("[data-testid='bonus']", text: "Any bonus points will appear here")
+    end
+
+    click_on "Next"
+    expect(page).to have_css("[data-testid='progress']", text: "Finale 6 of 6")
     expect(page).to have_css("[data-testid='current-item']", text: "First place")
     using_session(:big_screen) do
       expect(page).to have_css("#finale_card.print-enter", text: /first place/i)
@@ -197,7 +204,7 @@ RSpec.describe "Presenter" do
     end
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 6")
   end
 
   it "lets the remote holder reveal the sealed winners with one tap" do
@@ -206,7 +213,7 @@ RSpec.describe "Presenter" do
     using_session(:big_screen) do
       visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
       expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
-      expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 5")
+      expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 6")
     end
 
     visit "/scavenger_hunts/#{hunt.code}/presenter"
@@ -218,7 +225,9 @@ RSpec.describe "Presenter" do
     expect(page).to have_css("[data-testid='up-next']", text: "Winner reveal, sealed")
 
     click_on "Next"
-    expect(page).to have_css("[data-testid='progress']", text: "Finale 5 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Bonus points 5 of 6")
+    click_on "Next"
+    expect(page).to have_css("[data-testid='progress']", text: "Finale 6 of 6")
     expect(page).to have_css("[data-testid='current-item']", text: "Winner reveal")
     expect(page).to have_css("[data-testid='reveal-panel']", text: "sealed envelope")
     expect(page).to have_no_text(team.name)
@@ -245,6 +254,24 @@ RSpec.describe "Presenter" do
     end
   end
 
+  it "keeps the reveal sheet open when the show refreshes underneath it" do
+    hunt.update!(lock_password: "hunter2", presentation_slide: "finale", remote_holder_id: nil)
+
+    visit "/scavenger_hunts/#{hunt.code}/presenter"
+    find("summary", text: "Take the remote").click
+    fill_in "Results password", with: "hunter2"
+    click_on "Take it"
+    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+    click_on "Reveal the winners"
+    expect(page).to have_css("[data-testid='reveal-sheet']", visible: :visible)
+
+    hunt.reload.update!(screen_chat: "off")
+    hunt.broadcast_presentation_update
+    sleep 0.5
+
+    expect(page).to have_css("[data-testid='reveal-sheet']", visible: :visible)
+  end
+
   it "fits a long team name in the title card captions on the big screen and on a phone" do
     team.update!(name: "Green Machine")
     hunt.update!(presentation_slide: "item:#{hunt.items.first.id}")
@@ -269,13 +296,13 @@ RSpec.describe "Presenter" do
   it "shows the host what is coming next and jumps to any item" do
     visit "/scavenger_hunts/#{hunt.code}/presenter"
     click_on "Take the remote"
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     expect(page).to have_css("[data-testid='up-next']")
     expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
 
     within("[data-testid='up-next']") do
       expect(page).to have_button(text: hunt.items.second.name)
-      expect(page).to have_button(text: /#{team.name}, photo 4 of 5/)
+      expect(page).to have_button(text: /#{team.name}, photo 4 of 6/)
       expect(page).to have_button(text: "Winner reveal")
       click_on "Jump to any item"
     end
@@ -283,13 +310,13 @@ RSpec.describe "Presenter" do
       expect(page).to have_css("[aria-current='true']", text: hunt.items.first.name)
       click_on hunt.items.second.name
     end
-    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 6")
     expect(page).to have_no_css("[data-testid='item-list']", visible: :visible)
 
     within("[data-testid='up-next']") do
       click_on "Winner reveal"
     end
-    expect(page).to have_css("[data-testid='progress']", text: "Finale 5 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Finale 6 of 6")
     expect(page).to have_css("[data-testid='up-next']", text: "This is the last slide")
 
     within("[data-testid='up-next']") { click_on "Jump to any item" }
@@ -297,7 +324,7 @@ RSpec.describe "Presenter" do
       expect(page).to have_no_css("[aria-current='true']")
       click_on hunt.items.first.name
     end
-    expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 6")
   end
 
   it "lets a watcher browse earlier slides and come back to live" do
@@ -305,18 +332,18 @@ RSpec.describe "Presenter" do
 
     visit "/scavenger_hunts/#{hunt.code}/presenter"
     expect(page).to have_css("[data-testid='live-pill']", text: "Live")
-    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Photo 4 of 6")
     expect(page).not_to have_link("Back to live")
     expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
 
     click_on "Previous"
     expect(page).to have_css("[data-testid='live-pill']", text: "Browsing")
-    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Item 3 of 6")
     expect(page).to have_css("[data-testid='title-card']", text: hunt.items.second.name)
-    expect(page).to have_link("Back to live, now on 4 of 5")
+    expect(page).to have_link("Back to live, now on 4 of 6")
 
     click_on "Previous"
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     expect(page).to have_css("[data-vote-submission-id-value='#{@video.id}']")
 
     find("[data-testid='vote-menu-love-button']").click
@@ -325,18 +352,18 @@ RSpec.describe "Presenter" do
     expect(@photo.votes.count).to eq(0)
 
     hunt.reload.present!("finale")
-    expect(page).to have_link("Back to live, now on 5 of 5")
+    expect(page).to have_link("Back to live, now on 6 of 6")
     expect(page).to have_css("[data-testid='live-pill']", text: "Browsing")
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
 
-    click_on "Back to live, now on 5 of 5"
+    click_on "Back to live, now on 6 of 6"
     expect(page).to have_css("[data-testid='live-pill']", text: "Live")
-    expect(page).to have_css("[data-testid='progress']", text: "Finale 5 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Finale 6 of 6")
     expect(page).to have_css("[data-testid='finale']", text: /first place/i)
     expect(page).not_to have_link("Back to live")
 
     hunt.reload.present!("submission:#{@video.id}")
-    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 5")
+    expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     expect(page).to have_css("[data-testid='live-pill']", text: "Live")
   end
 end

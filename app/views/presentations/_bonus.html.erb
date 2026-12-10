@@ -1,0 +1,31 @@
+<% adjustments = slide.adjustments %>
+<div id="current_slide" class="relative flex grow flex-col items-center justify-center overflow-hidden px-6 pb-6 pt-16 sm:px-10 sm:py-10" data-testid="bonus">
+  <div class="pointer-events-none absolute inset-0 opacity-25" aria-hidden="true"><%= static_confetti %></div>
+  <div id="bonus_card" class="relative z-10 flex w-full max-w-6xl flex-col items-center gap-8 @3xl:flex-row @3xl:items-center @3xl:gap-12 @5xl:gap-16" style="--tilt: 0deg" data-print>
+    <div class="shrink-0 text-center @3xl:w-72 @3xl:text-left @5xl:w-96">
+      <p class="text-sm font-extrabold uppercase tracking-[0.3em] text-flag @2xl:text-lg">Before the reveal</p>
+      <h2 class="display mt-4 text-5xl text-white @2xl:text-6xl @5xl:text-8xl">Bonus points</h2>
+      <p class="mt-4 text-xl font-semibold text-white/70 @2xl:text-2xl">Extra points and penalties from the organizer.</p>
+    </div>
+    <div class="w-full min-w-0 grow">
+      <% if adjustments.empty? %>
+        <p class="rounded-3xl border-2 border-dashed border-white/20 px-6 py-10 text-center text-xl font-semibold text-white/60 @2xl:text-2xl">Any bonus points will appear here</p>
+      <% else %>
+        <ol class="grid gap-3 @2xl:gap-4">
+          <% adjustments.each do |adjustment| %>
+            <li id="<%= dom_id(adjustment) %>" class="flex animate-pop items-center gap-4 rounded-2xl bg-white/[0.06] px-4 py-3 @2xl:px-5 @2xl:py-4" data-testid="bonus-entry">
+              <%= team_avatar(adjustment.team, size: 56, class: "size-11 shrink-0 @2xl:size-14") %>
+              <div class="min-w-0 grow">
+                <p class="truncate text-xl font-extrabold text-white @2xl:text-2xl"><%= adjustment.team.name %></p>
+                <% if adjustment.reason %>
+                  <p class="truncate text-base font-semibold text-white/60 @2xl:text-lg"><%= adjustment.reason %></p>
+                <% end %>
+              </div>
+              <p class="<%= class_names("display shrink-0 text-4xl tabular-nums @2xl:text-5xl", adjustment.points.positive? ? "text-success" : "text-error") %>"><%= adjustment.signed_points %></p>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    </div>
+  </div>
+</div>

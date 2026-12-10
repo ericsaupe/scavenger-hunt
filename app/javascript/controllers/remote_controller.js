@@ -29,10 +29,17 @@ export default class extends Controller {
       }
     }
     document.addEventListener("keydown", this.onKeydown)
+    this.onBeforeMorphAttribute = (event) => {
+      if (event.target instanceof HTMLDialogElement && event.detail.attributeName === "open" && event.detail.mutationType === "remove") {
+        event.preventDefault()
+      }
+    }
+    document.addEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
   }
 
   disconnect() {
     document.removeEventListener("keydown", this.onKeydown)
+    document.removeEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
   }
 
   next() {

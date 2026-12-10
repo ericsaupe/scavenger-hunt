@@ -40,7 +40,7 @@ RSpec.describe "Presenter" do
       get "/scavenger_hunts/#{hunt.code}/presenter?screen=big&slide=submission:#{first.id}"
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Photo 3 of 4", %(id="submission_#{second.id}_photo"))
+      expect(response.body).to include("Photo 3 of 5", %(id="submission_#{second.id}_photo"))
       expect(response.body).not_to include(%(id="submission_#{first.id}_photo"), "Browsing")
       expect(hunt.reload.presentation_slide).to eq("submission:#{second.id}")
       expect(Turbo::StreamsChannel).not_to have_received(:broadcast_refresh_to)
@@ -53,7 +53,7 @@ RSpec.describe "Presenter" do
 
       get "/scavenger_hunts/#{hunt.code}/presenter?slide=submission:#{first.id}"
 
-      expect(response.body).to include("Browsing", "Photo 2 of 4", %(id="submission_#{first.id}_photo"), "Back to live, now on 3 of 4")
+      expect(response.body).to include("Browsing", "Photo 2 of 5", %(id="submission_#{first.id}_photo"), "Back to live, now on 3 of 5")
       expect(response.body).to include(%(href="/scavenger_hunts/#{hunt.code}/presenter?slide=item%3A#{items.first.id}"))
       expect(response.body).to include(%(href="/scavenger_hunts/#{hunt.code}/presenter?slide=submission%3A#{second.id}"))
       expect(hunt.reload.presentation_slide).to eq("submission:#{second.id}")
@@ -64,7 +64,7 @@ RSpec.describe "Presenter" do
 
       get "/scavenger_hunts/#{hunt.code}/presenter?slide=finale-ish"
 
-      expect(response.body).to include("Live", "Item 1 of 3")
+      expect(response.body).to include("Live", "Item 1 of 4")
       expect(response.body).not_to include("Browsing")
     end
 
@@ -74,7 +74,7 @@ RSpec.describe "Presenter" do
 
       get "/scavenger_hunts/#{hunt.code}/presenter"
 
-      expect(response.body).to include("Item 1 of 3", "Next up", ERB::Util.html_escape(items.first.name))
+      expect(response.body).to include("Item 1 of 4", "Next up", ERB::Util.html_escape(items.first.name))
     end
 
     it "preloads the next photo and gives every print its own deterministic tilt" do
@@ -100,6 +100,38 @@ RSpec.describe "Presenter" do
       expect(response.body).to include(%(<link rel="preload" as="image" href="#{first.large_variant_url}"), %(id="item_#{items.first.id}_card"))
     end
 
+    it "shows each bonus on the bonus slide without anyone's total, even with the finale sealed" do
+      found(first_team, items.first)
+      found(second_team, items.second)
+      hunt.update!(lock_password: "hunter2", presentation_slide: "bonus")
+      bonus = create(:score_adjustment, team: first_team, points: 10, reason: "Best costume")
+      penalty = create(:score_adjustment, team: second_team, points: -5)
+
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+
+      expect(response.body).to include("Bonus points 5 of 6", %(data-testid="bonus"), %(id="bonus_card"))
+      expect(response.body).to include(ERB::Util.html_escape(first_team.name), ERB::Util.html_escape(second_team.name), "+10", "Best costume", "−5")
+      entries = Nokogiri::HTML(response.body).css("[data-testid='bonus-entry']")
+      expect(entries.map { |entry| entry["id"] }).to eq(["score_adjustment_#{bonus.id}", "score_adjustment_#{penalty.id}"])
+      expect(response.body).not_to match(/\d+ points?/)
+      expect(response.body).not_to include("Any bonus points will appear here")
+
+      get "/scavenger_hunts/#{hunt.code}/presenter"
+
+      expect(Nokogiri::HTML(response.body).css("[data-testid='bonus-entry']").size).to eq(2)
+      expect(response.body).not_to match(/\d+ points?/)
+    end
+
+    it "waits for bonus points on an empty bonus slide" do
+      found(first_team, items.first)
+      hunt.update!(presentation_slide: "bonus")
+
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+
+      expect(response.body).to include("Bonus points 3 of 4", "Any bonus points will appear here")
+      expect(response.body).not_to include(%(data-testid="bonus-entry"))
+    end
+
     it "seals the finale while the leaderboard is locked, on the big screen and on watchers' phones" do
       found(first_team, items.first)
       found(second_team, items.second)
@@ -109,14 +141,14 @@ RSpec.describe "Presenter" do
 
       get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
 
-      expect(response.body).to include("Finale 5 of 5", "First place", "And the winner is", "Sealed", "Final scores", "2 teams, 2 finds", "opens them from the remote")
+      expect(response.body).to include("Finale 6 of 6", "First place", "And the winner is", "Sealed", "Final scores", "2 teams, 2 finds", "opens them from the remote")
       expect(response.body).to include(%(data-testid="finale"), %(data-testid="sealed-finale"), %(data-testid="confetti"), %(id="finale_sealed_card"))
       expect(response.body).not_to include(ERB::Util.html_escape(first_team.name), ERB::Util.html_escape(second_team.name), %(data-testid="winner-name"), %(data-testid="runners-up"), %(data-testid="most-loved"))
       expect(response.body).not_to match(/\d+ points?/)
 
       get "/scavenger_hunts/#{hunt.code}/presenter"
 
-      expect(response.body).to include("Live", "Finale 5 of 5", "And the winner is", %(data-testid="sealed-finale"))
+      expect(response.body).to include("Live", "Finale 6 of 6", "And the winner is", %(data-testid="sealed-finale"))
       expect(response.body).not_to include(ERB::Util.html_escape(first_team.name), ERB::Util.html_escape(second_team.name))
       expect(response.body).not_to match(/\d+ points?/)
 

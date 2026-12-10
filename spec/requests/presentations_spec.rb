@@ -66,7 +66,7 @@ RSpec.describe "Presentations" do
         "item:#{items.first.id}", "submission:#{first.id}",
         "item:#{items.second.id}", "submission:#{second.id}",
         "item:#{items.third.id}", "submission:#{third.id}",
-        "finale"
+        "bonus", "finale"
       ]
       expect(hunt.presentation.keys).to eq(expected)
 
@@ -98,6 +98,9 @@ RSpec.describe "Presentations" do
       hunt.update!(lock_password: "hunter2", presentation_slide: "submission:#{third.id}")
 
       expect(hunt.presentation.keys.last).to eq("finale")
+
+      patch "/scavenger_hunts/#{hunt.code}/presentation", params: {direction: "next"}, as: :json
+      expect(hunt.reload.presentation_slide).to eq("bonus")
 
       patch "/scavenger_hunts/#{hunt.code}/presentation", params: {direction: "next"}, as: :json
 
@@ -250,19 +253,19 @@ RSpec.describe "Presentations" do
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Photo 4 of 7", ERB::Util.html_escape(items.second.name), "Previous", "Next")
+      expect(response.body).to include("Photo 4 of 8", ERB::Util.html_escape(items.second.name), "Previous", "Next")
       expect(response.body).not_to include("Play on the big screen")
     end
 
     it "describes title cards and the finale" do
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
 
-      expect(response.body).to include("Item 1 of 7", "Next up", ERB::Util.html_escape(items.first.name))
+      expect(response.body).to include("Item 1 of 8", "Next up", ERB::Util.html_escape(items.first.name))
 
       hunt.update!(presentation_slide: "finale")
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
 
-      expect(response.body).to include("Finale 7 of 7", "First place", ERB::Util.html_escape(team.name))
+      expect(response.body).to include("Finale 8 of 8", "First place", ERB::Util.html_escape(team.name))
     end
 
     it "offers to reveal the winners on the sealed finale, and only there" do
@@ -276,7 +279,7 @@ RSpec.describe "Presentations" do
       hunt.update!(presentation_slide: "finale")
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
 
-      expect(response.body).to include("Finale 7 of 7", "Winner reveal", "Sealed", "Reveal the winners", "Reveal now", "Not yet")
+      expect(response.body).to include("Finale 8 of 8", "Winner reveal", "Sealed", "Reveal the winners", "Reveal now", "Not yet")
       expect(response.body).to include(%(data-testid="reveal-panel"), %(data-remote-reveal-url-value="/scavenger_hunts/#{hunt.code}/presentation/reveal"), %(aria-labelledby="reveal_title"), %(id="reveal_title"))
       expect(response.body).to include("#{ERB::Util.html_escape(team.name)}, #{team.score} points")
       expect(response.body).not_to include("First place")
@@ -363,7 +366,7 @@ RSpec.describe "Presentations" do
 
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
 
-      expect(response.body).to include("Video 3 of 8", "Play on the big screen", "Replay", "Sound on")
+      expect(response.body).to include("Video 3 of 9", "Play on the big screen", "Replay", "Sound on")
 
       hunt.update!(presentation_playback: "playing", presentation_muted: false)
       get "/scavenger_hunts/#{hunt.code}/presenter/remote"
