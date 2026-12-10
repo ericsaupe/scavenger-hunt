@@ -28,6 +28,7 @@ Rails.application.routes.draw do
       patch :playback
       patch :screen_chat
     end
+    resources :score_adjustments, only: %i[create destroy]
     resource :push_subscription, only: %i[create update destroy]
     resource :reopening, only: %i[create update destroy]
     get :print
