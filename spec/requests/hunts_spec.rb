@@ -31,6 +31,30 @@ RSpec.describe "Hunts" do
     expect(many).to eq(few)
   end
 
+  it "shows each team's bonus points beside its final score" do
+    hunt = create(:hunt)
+    hunt.categories.first.update!(points: 4)
+    add_team_with_photos(hunt)
+    team = hunt.teams.first
+    create(:score_adjustment, team:, points: 5)
+
+    get "/scavenger_hunts/#{hunt.code}/results"
+
+    table = Nokogiri::HTML(response.body).at_css("table")
+    expect(table.css("th").map { |th| th.text.strip }).to eq(["", "Name", "Submissions", "Total Score", "Adjustments", "Final Score"])
+    expect(table.css("tbody tr").first.css("td").map { |td| td.text.strip }.last(3)).to eq(["8", "+5", "13"])
+  end
+
+  it "keeps a single score column without deductions or adjustments" do
+    hunt = create(:hunt)
+    add_team_with_photos(hunt)
+
+    get "/scavenger_hunts/#{hunt.code}/results"
+
+    headers = Nokogiri::HTML(response.body).at_css("table").css("th").map { |th| th.text.strip }
+    expect(headers).to eq(["", "Name", "Submissions", "Score"])
+  end
+
   it "lists every template with a way to preview it and a way to set it up" do
     get "/scavenger_hunts"
 

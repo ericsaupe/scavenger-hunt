@@ -17,6 +17,7 @@
 <% end %>
 
 <% with_deductions = results.any? { |result| result[:deductions]&.positive? } %>
+<% with_adjustments = results.any? { |result| result[:adjustments]&.nonzero? } %>
 <div class="page mt-10 overflow-x-auto">
   <table class="table">
     <thead>
@@ -24,9 +25,14 @@
         <th class="w-10"></th>
         <th>Name</th>
         <th class="text-right">Submissions</th>
-        <% if with_deductions %>
+        <% if with_deductions || with_adjustments %>
           <th class="text-right">Total Score</th>
-          <th class="text-right">Deductions</th>
+          <% if with_deductions %>
+            <th class="text-right">Deductions</th>
+          <% end %>
+          <% if with_adjustments %>
+            <th class="text-right">Adjustments</th>
+          <% end %>
           <th class="text-right">Final Score</th>
         <% else %>
           <th class="text-right">Score</th>
@@ -50,9 +56,14 @@
             </span>
           </td>
           <td class="text-right tabular-nums"><%= result[:submissions] %></td>
-          <% if with_deductions %>
+          <% if with_deductions || with_adjustments %>
             <td class="text-right tabular-nums"><%= result[:total_score] %></td>
-            <td class="text-right tabular-nums text-error"><%= result[:deductions].to_i * -1 %></td>
+            <% if with_deductions %>
+              <td class="text-right tabular-nums text-error"><%= result[:deductions].to_i * -1 %></td>
+            <% end %>
+            <% if with_adjustments %>
+              <td class="<%= class_names("text-right tabular-nums", "text-success": result[:adjustments].positive?, "text-error": result[:adjustments].negative?) %>"><%= ScoreAdjustment.signed(result[:adjustments]) %></td>
+            <% end %>
             <td class="text-right tabular-nums"><%= result[:score] %></td>
           <% else %>
             <td class="text-right tabular-nums"><%= result[:score] %></td>

@@ -26,6 +26,7 @@ RSpec.describe ScoreAdjustment do
   it "formats points with a sign" do
     expect(build(:score_adjustment, points: 10).signed_points).to eq("+10")
     expect(build(:score_adjustment, points: -5).signed_points).to eq("−5")
+    expect(described_class.signed(0)).to eq("0")
   end
 
   it "refreshes the presenter and the team's score when added or removed", :test_queue_adapter do

@@ -137,11 +137,13 @@ class Hunt < ApplicationRecord
     total_scores = found.group(:team_id).sum("categories.points")
     scores = found.with_points.group(:team_id).sum("categories.points")
     found_counts = found.group(:team_id).count
+    adjustment_sums = ScoreAdjustment.where(team: teams).group(:team_id).sum(:points)
 
     ranked = teams.map do |team|
-      score = scores.fetch(team.id, 0)
+      photo_score = scores.fetch(team.id, 0)
       total_score = total_scores.fetch(team.id, 0)
-      [team, {team_id: team.id, name: team.name, team:, score:, total_score:, deductions: total_score - score, submissions: found_counts.fetch(team.id, 0)}]
+      adjustments = adjustment_sums.fetch(team.id, 0)
+      [team, {team_id: team.id, name: team.name, team:, score: photo_score + adjustments, total_score:, deductions: total_score - photo_score, adjustments:, submissions: found_counts.fetch(team.id, 0)}]
     end.sort_by { |_, result| result[:score] }.reverse
 
     winner, winning_result = ranked.first

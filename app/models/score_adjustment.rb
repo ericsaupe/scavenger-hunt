@@ -13,8 +13,14 @@ class ScoreAdjustment < ApplicationRecord
 
   after_commit :broadcast_change, on: %i[create destroy]
 
-  def signed_points
+  def self.signed(points)
+    return points.to_s if points.zero?
+
     "#{points.positive? ? "+" : "−"}#{points.abs}"
+  end
+
+  def signed_points
+    self.class.signed(points)
   end
 
   private

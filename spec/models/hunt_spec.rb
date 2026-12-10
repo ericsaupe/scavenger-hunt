@@ -46,11 +46,43 @@ RSpec.describe Hunt do
       results = hunt.results
 
       expect(results.map { |result| result.except(:victory_photo_url, :team_id, :team) }).to eq([
-        {name: "Leaders", score: 15, total_score: 15, deductions: 0, submissions: 3},
-        {name: "Trailers", score: 10, total_score: 15, deductions: 5, submissions: 3},
-        {name: "Empty", score: 0, total_score: 0, deductions: 0, submissions: 0}
+        {name: "Leaders", score: 15, total_score: 15, deductions: 0, adjustments: 0, submissions: 3},
+        {name: "Trailers", score: 10, total_score: 15, deductions: 5, adjustments: 0, submissions: 3},
+        {name: "Empty", score: 0, total_score: 0, deductions: 0, adjustments: 0, submissions: 0}
       ])
       expect(results.first[:victory_photo_url]).to start_with("/rails/active_storage/representations/redirect/")
+    end
+
+    it "ranks teams on their score after bonus points and penalties" do
+      hunt.categories.first.update!(points: 2)
+      first_item, second_item, third_item = hunt.items.order(:id).to_a
+      ahead = create(:team, hunt:, name: "Ahead")
+      behind = create(:team, hunt:, name: "Behind")
+      [first_item, second_item, third_item].each { |item| find(ahead, item) }
+      [first_item, second_item].each { |item| find(behind, item) }
+      create(:score_adjustment, team: behind, points: 5)
+      create(:score_adjustment, team: ahead, points: -1)
+
+      results = hunt.results
+
+      expect(results.map { |result| result.slice(:name, :score, :adjustments) }).to eq([
+        {name: "Behind", score: 9, adjustments: 5},
+        {name: "Ahead", score: 5, adjustments: -1}
+      ])
+    end
+
+    it "takes photo deductions and adjustments off the same team" do
+      hunt.categories.first.update!(points: 5)
+      first_item, second_item = hunt.items.order(:id).to_a
+      team = create(:team, hunt:)
+      find(team, first_item)
+      find(team, second_item, denied: true)
+      create(:score_adjustment, team:, points: 3)
+      create(:score_adjustment, team:, points: -1)
+
+      result = hunt.results.first
+
+      expect(result.slice(:score, :total_score, :deductions, :adjustments)).to eq(score: 7, total_score: 10, deductions: 5, adjustments: 2)
     end
   end
 
@@ -424,6 +456,16 @@ RSpec.describe Hunt, "notifications", :test_queue_adapter do
 
       find(blues, hunt.items.first)
       expect(hunt.leader).to be_nil
+    end
+
+    it "counts bonus points when picking the leader" do
+      hunt.categories.first.update!(points: 5)
+      reds = create(:team, hunt:, name: "Reds")
+      blues = create(:team, hunt:, name: "Blues")
+      find(reds, hunt.items.first)
+      create(:score_adjustment, team: blues, points: 6)
+
+      expect(hunt.leader).to eq([blues, 6])
     end
   end
 end
