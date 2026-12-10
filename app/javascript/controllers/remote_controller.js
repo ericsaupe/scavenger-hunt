@@ -33,7 +33,8 @@ export default class extends Controller {
     this.onBeforeMorphAttribute = (event) => {
       const { attributeName, mutationType } = event.detail
       const openDialog = event.target instanceof HTMLDialogElement && attributeName === "open" && mutationType === "remove"
-      const typedValue = ["value", "selected"].includes(attributeName) && event.target.closest("[data-keep-typed-values]")
+      const typed = (event.target.matches("input, textarea") && attributeName === "value") || (event.target.matches("option") && attributeName === "selected")
+      const typedValue = typed && event.target.closest("[data-keep-typed-values]")
       if (openDialog || typedValue) {
         event.preventDefault()
       }

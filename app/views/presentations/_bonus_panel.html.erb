@@ -4,15 +4,16 @@
     <label class="grid gap-1">
       <span class="text-sm font-semibold text-white/70">Team</span>
       <select name="team_id" class="select select-lg w-full border-white/15 bg-white/10 text-white" required>
+        <option id="bonus_team_none" value="" disabled selected>Choose a team</option>
         <% hunt.teams.order(:name).each do |team| %>
-          <option value="<%= team.id %>"><%= team.name %></option>
+          <option id="<%= dom_id(team, :bonus_option) %>" value="<%= team.id %>"><%= team.name %></option>
         <% end %>
       </select>
     </label>
     <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
       <label class="grid gap-1">
         <span class="text-sm font-semibold text-white/70">Points</span>
-        <input type="number" name="points" autocomplete="off" step="1" inputmode="numeric" placeholder="+10" required class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40" data-remote-target="points">
+        <input type="number" name="points" autocomplete="off" step="1" min="<%= ScoreAdjustment::POINTS_RANGE.min %>" max="<%= ScoreAdjustment::POINTS_RANGE.max %>" placeholder="+10" required class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40" data-remote-target="points">
       </label>
       <label class="grid gap-1">
         <span class="text-sm font-semibold text-white/70">Reason (optional)</span>

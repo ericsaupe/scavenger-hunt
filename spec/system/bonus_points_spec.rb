@@ -119,6 +119,70 @@ RSpec.describe "Bonus points" do
     expect(layout["spills"]).to be(false)
   end
 
+  it "fits sixteen bonuses beside the big screen chat" do
+    Flipper.enable(:chat)
+    hunt.update!(screen_chat: "all")
+    teams = [leaders, chasers]
+    16.times do |i|
+      create(:score_adjustment, team: teams[i % 2], points: i + 1, reason: i.even? ? "Helped another team" : nil)
+    end
+    emulate_viewport(1280, 720)
+
+    visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+    expect(page).to have_css("[data-testid='screen-chat']")
+    expect(page).to have_css("[data-testid='bonus-entry']", count: 16)
+    sleep 0.6
+
+    layout = page.evaluate_script(<<~JS)
+      (() => {
+        const boxes = [...document.querySelectorAll("[data-testid='bonus-entry']")].map((entry) => entry.getBoundingClientRect())
+        const stage = document.querySelector("#current_slide").getBoundingClientRect()
+        const footer = document.querySelector("[data-fit-footer]")
+        return {
+          lowest: Math.max(...boxes.map((box) => box.bottom)),
+          rightmost: Math.max(...boxes.map((box) => box.right)),
+          floor: Math.min(stage.bottom, footer ? footer.getBoundingClientRect().top : Infinity),
+          chatLeft: document.querySelector("[data-testid='screen-chat']").getBoundingClientRect().left
+        }
+      })()
+    JS
+    expect(layout["lowest"]).to be <= layout["floor"]
+    expect(layout["rightmost"]).to be <= layout["chatLeft"]
+  end
+
+  it "posts to the team whose name was picked after another team joins" do
+    take_the_remote
+    expect(page).to have_select("Team", with_options: ["Chasers", "Leaders"])
+
+    create(:team, hunt:, name: "Aardvarks")
+    hunt.reload.broadcast_presentation_update
+    expect(page).to have_select("Team", with_options: ["Aardvarks", "Chasers", "Leaders"])
+
+    add_bonus(team: "Chasers", points: "4")
+
+    expect(page).to have_css("[data-testid='bonus-made']", text: /Chasers.*\+4/m)
+    expect(chasers.score_adjustments.pluck(:points)).to eq([4])
+  end
+
+  it "makes the organizer pick a team before adding" do
+    take_the_remote
+
+    expect(page).to have_select("Team", selected: "Choose a team")
+    fill_in "Points", with: "5"
+    click_on "Add to the big screen"
+
+    expect(find_field("Team").evaluate_script("this.validity.valueMissing")).to be(true)
+    expect(ScoreAdjustment.count).to eq(0)
+  end
+
+  it "offers a keyboard with a minus sign for penalties" do
+    take_the_remote
+
+    points = find_field("Points")
+    expect(points[:type]).to eq("number")
+    expect(points[:inputmode]).to be_blank
+  end
+
   it "explains why it won't add zero points" do
     take_the_remote
 
