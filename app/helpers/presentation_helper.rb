@@ -15,6 +15,7 @@ module PresentationHelper
       remote_playback_url_value: playback_hunt_presentation_path(code),
       remote_screen_chat_url_value: screen_chat_hunt_presentation_path(code),
       remote_reveal_url_value: reveal_hunt_presentation_path(code),
+      remote_adjustments_url_value: hunt_score_adjustments_path(code),
       remote_playing_value: hunt.playing?,
       remote_video_value: slide.video?,
       live_refresh_in_value: refresh_in(hunt)

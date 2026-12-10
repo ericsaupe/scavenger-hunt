@@ -1,0 +1,52 @@
+<div class="rounded-3xl border-[1.5px] border-flag/50 bg-white/5 p-4" data-testid="bonus-panel">
+  <p class="text-sm font-semibold text-white/60">Give or take points on the big screen</p>
+  <form id="bonus_form" class="mt-3 grid gap-3" data-keep-typed-values data-remote-target="adjustmentForm" data-action="submit->remote#addAdjustment">
+    <label class="grid gap-1">
+      <span class="text-sm font-semibold text-white/70">Team</span>
+      <select name="team_id" class="select select-lg w-full border-white/15 bg-white/10 text-white" required>
+        <option id="bonus_team_none" value="" disabled selected>Choose a team</option>
+        <% hunt.teams.order(:name).each do |team| %>
+          <option id="<%= dom_id(team, :bonus_option) %>" value="<%= team.id %>"><%= team.name %></option>
+        <% end %>
+      </select>
+    </label>
+    <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
+      <label class="grid gap-1">
+        <span class="text-sm font-semibold text-white/70">Points</span>
+        <input type="number" name="points" autocomplete="off" step="1" min="<%= ScoreAdjustment::POINTS_RANGE.min %>" max="<%= ScoreAdjustment::POINTS_RANGE.max %>" placeholder="+10" required class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40" data-remote-target="points">
+      </label>
+      <label class="grid gap-1">
+        <span class="text-sm font-semibold text-white/70">Reason (optional)</span>
+        <input type="text" name="reason" autocomplete="off" maxlength="<%= ScoreAdjustment::REASON_LIMIT %>" placeholder="Best costume" class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40">
+      </label>
+    </div>
+    <div class="flex flex-wrap gap-2" aria-label="Suggested amounts">
+      <% [5, 10, -5, -10].each do |amount| %>
+        <button type="button" class="btn btn-sm rounded-full border-white/20 bg-transparent text-white hover:bg-white/10" data-action="remote#quickAmount" data-amount="<%= amount %>"><%= ScoreAdjustment.signed(amount) %></button>
+      <% end %>
+    </div>
+    <p class="min-h-5 text-sm font-semibold text-error" role="status" data-remote-target="adjustmentError" data-testid="bonus-error"></p>
+    <button type="submit" class="btn btn-lg btn-block border-0 bg-flag text-flag-content hover:bg-flag/90" data-remote-target="button">
+      <%= icon :plus, class: "size-5" %>
+      Add to the big screen
+    </button>
+  </form>
+
+  <% if slide.adjustments.any? %>
+    <ul class="mt-4 divide-y divide-white/10 rounded-2xl bg-white/5">
+      <% slide.adjustments.reverse_each do |adjustment| %>
+        <li id="<%= dom_id(adjustment, :remote) %>" class="flex items-center gap-3 px-3 py-2.5" data-testid="bonus-made">
+          <span class="min-w-0 grow truncate font-semibold">
+            <%= adjustment.team.name %>
+            <% if adjustment.reason %>
+              <span class="font-normal text-white/60">&middot; <%= adjustment.reason %></span>
+            <% end %>
+          </span>
+          <span class="<%= class_names("shrink-0 font-extrabold tabular-nums", adjustment.points.positive? ? "text-success" : "text-error") %>"><%= adjustment.signed_points %></span>
+          <% label = "Remove #{adjustment.signed_points} for #{adjustment.team.name}" %>
+          <button type="button" class="btn btn-ghost btn-sm shrink-0 text-white/60 hover:text-white" aria-label="<%= label %>" data-action="remote#removeAdjustment" data-url="<%= hunt_score_adjustment_path(hunt.code.upcase, adjustment) %>" data-confirm-text="<%= label %> from every screen?" data-remote-target="button">Remove</button>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

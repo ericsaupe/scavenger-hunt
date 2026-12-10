@@ -7,6 +7,7 @@ RSpec.describe Team do
     it { is_expected.to belong_to(:hunt).class_name("Hunt") }
     it { is_expected.to have_many(:submissions).class_name("Submission") }
     it { is_expected.to have_many(:items).class_name("Item") }
+    it { is_expected.to have_many(:score_adjustments).dependent(:delete_all) }
   end
 
   context "with unique names" do
@@ -20,6 +21,19 @@ RSpec.describe Team do
 
       different_hunt_team = build(:team, name: team.name)
       expect(different_hunt_team).to be_valid
+    end
+  end
+
+  describe "#score" do
+    it "adds bonus points and penalties to the points for found items" do
+      hunt = create(:hunt)
+      hunt.categories.first.update!(points: 3)
+      team = create(:team, hunt:)
+      team.submissions.find_by(item: hunt.items.first).photo.attach(io: Rails.root.join("spec/fixtures/test.jpg").open, filename: "test.jpg")
+      create(:score_adjustment, team:, points: 5)
+      create(:score_adjustment, team:, points: -2)
+
+      expect(team.score).to eq(6)
     end
   end
 

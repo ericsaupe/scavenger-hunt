@@ -2,6 +2,7 @@
 
 class Presentation
   DIRECTIONS = %w[next previous].freeze
+  BONUS = "bonus"
   FINALE = "finale"
 
   attr_reader :hunt
@@ -21,7 +22,7 @@ class Presentation
   def keys
     @keys ||= found.chunk_while { |(_, item_a), (_, item_b)| item_a == item_b }.flat_map do |group|
       [self.class.item_key(group.first.last), *group.map { |id, _| self.class.submission_key(id) }]
-    end.tap { |keys| keys << FINALE unless keys.empty? }
+    end.tap { |keys| keys.push(BONUS, FINALE) unless keys.empty? }
   end
 
   def empty?
@@ -120,6 +121,7 @@ class Presentation
     case kind
     when "submission" then PhotoSlide.new(self, key, submissions.find(id))
     when "item" then TitleCard.new(self, key, hunt.items.find(id))
+    when BONUS then Bonus.new(self, key)
     when FINALE then Finale.new(self, key)
     end
   end
@@ -255,6 +257,28 @@ class Presentation
 
     def points
       item.category.points
+    end
+  end
+
+  class Bonus < Slide
+    def partial
+      "presentations/bonus"
+    end
+
+    def label
+      "Bonus points"
+    end
+
+    def title
+      "Bonus points"
+    end
+
+    def subtitle
+      adjustments.empty? ? "None yet" : ActionController::Base.helpers.pluralize(adjustments.size, "adjustment")
+    end
+
+    def adjustments
+      @adjustments ||= presentation.hunt.score_adjustments.includes(:team).order(:id).to_a
     end
   end
 

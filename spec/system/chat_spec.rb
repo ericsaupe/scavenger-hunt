@@ -383,7 +383,7 @@ RSpec.describe "Party chat" do
 
       open_chat
       find("[data-testid='chat-sheet'] button[aria-label='Close chat']", match: :first).send_keys(:arrow_right)
-      expect(page).to have_css("[data-testid='progress']", text: "Photo 2 of 3")
+      expect(page).to have_css("[data-testid='progress']", text: "Photo 2 of 4")
       expect(hunt.reload.presentation_slide).to eq("submission:#{photo.id}")
       set_name("Host")
       expect(page).to have_text("Sending as Host, Organizer")
@@ -398,9 +398,9 @@ RSpec.describe "Party chat" do
       find("[data-testid='chat-sheet'] button[aria-label='Close chat']", match: :first).click
       expect(page).not_to have_css("[data-testid='chat-sheet'].modal-open")
       find("body").send_keys(:arrow_right)
-      expect(page).to have_css("[data-testid='progress']", text: "Finale 3 of 3")
+      expect(page).to have_css("[data-testid='progress']", text: "Bonus points 3 of 4")
       click_on "Next"
-      expect(page).to have_css("[data-testid='progress']", text: "Item 1 of 3")
+      expect(page).to have_css("[data-testid='progress']", text: "Finale 4 of 4")
       expect(page).to have_current_path("/scavenger_hunts/#{hunt.code}/presenter/remote")
       expect(page).to have_css("[data-testid='chat-pill']")
     end
@@ -423,6 +423,8 @@ RSpec.describe "Party chat" do
 
       click_on "Previous"
       expect(page).to have_css("[data-testid='live-pill']", text: "Browsing")
+      expect(page).to have_css("[data-testid='bonus']")
+      click_on "Previous"
       expect(page).to have_css("[data-testid='photo-slide'] figure img[src]")
       expect(page).to have_css("[data-testid='back-to-live']")
 

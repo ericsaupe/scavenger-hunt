@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PresentationsController < ApplicationController
+  include RemoteControl
+
   before_action :set_hunt
   before_action :require_remote, except: :claim
 
@@ -57,24 +59,6 @@ class PresentationsController < ApplicationController
     else
       flash[:warning] = "Incorrect password"
       redirect_to hunt_presenter_path(@hunt.code.upcase)
-    end
-  end
-
-  private
-
-  def set_hunt
-    @hunt = Hunt.find_by!(code: params[:hunt_code].upcase)
-  end
-
-  def require_remote
-    return if @hunt.remote_holder?(cookies[:user_id])
-
-    respond_to do |format|
-      format.html do
-        flash[:warning] = "Take the remote to control the presentation"
-        redirect_to hunt_presenter_path(@hunt.code.upcase)
-      end
-      format.any { head :forbidden }
     end
   end
 end

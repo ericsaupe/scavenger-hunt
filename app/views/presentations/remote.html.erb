@@ -28,6 +28,8 @@
           <% else %>
             <%= image_tag submission_attachment_url(submission), class: "size-full object-cover", alt: "" %>
           <% end %>
+        <% elsif @slide.is_a?(Presentation::Bonus) %>
+          <span class="grid size-full place-items-center bg-flag text-flag-content"><%= icon :plus, class: "size-8" %></span>
         <% elsif @slide.is_a?(Presentation::Finale) && @slide.sealed? %>
           <span class="grid size-full place-items-center bg-[#f3e9d2] text-flag-content"><%= icon :lock, class: "size-8" %></span>
         <% elsif @slide.is_a?(Presentation::Finale) %>
@@ -61,6 +63,10 @@
       <%= icon :chevron_right, class: "size-5" %>
     </button>
   </div>
+
+  <% if @slide.is_a?(Presentation::Bonus) %>
+    <%= render partial: "presentations/bonus_panel", locals: {slide: @slide, hunt: @hunt} %>
+  <% end %>
 
   <% if @slide.is_a?(Presentation::Finale) && @slide.sealed? %>
     <div class="rounded-3xl border-[1.5px] border-flag/50 bg-white/5 p-4" data-testid="reveal-panel">

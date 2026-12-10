@@ -1,0 +1,32 @@
+<% adjustments = slide.adjustments %>
+<% dense = adjustments.size > 6 %>
+<div id="current_slide" class="relative flex grow flex-col items-center justify-center overflow-hidden px-6 pb-6 pt-16 sm:px-10 sm:py-10" data-testid="bonus">
+  <div class="pointer-events-none absolute inset-0 opacity-25" aria-hidden="true"><%= static_confetti %></div>
+  <div id="bonus_card" class="<%= class_names("relative z-10 flex w-full max-w-6xl flex-col items-center", dense ? "gap-4 @5xl:flex-row @5xl:gap-12" : "gap-8 @3xl:flex-row @3xl:gap-12 @5xl:gap-16") %>" style="--tilt: 0deg" data-print>
+    <div class="<%= class_names("shrink-0 text-center", dense ? "@5xl:w-72 @5xl:text-left" : "@3xl:w-72 @3xl:text-left @5xl:w-96") %>">
+      <p class="text-sm font-extrabold uppercase tracking-[0.3em] text-flag @2xl:text-lg">Before the reveal</p>
+      <h2 class="<%= class_names("display text-white", dense ? "mt-2 text-4xl @5xl:mt-4 @5xl:text-6xl" : "mt-4 text-5xl @2xl:text-6xl @5xl:text-8xl") %>">Bonus points</h2>
+      <p class="<%= class_names("font-semibold text-white/70", dense ? "mt-2 hidden text-xl @5xl:mt-4 @5xl:block" : "mt-4 text-xl @2xl:text-2xl") %>">Extra points and penalties from the organizer.</p>
+    </div>
+    <div class="w-full min-w-0 grow">
+      <% if adjustments.empty? %>
+        <p class="rounded-3xl border-2 border-dashed border-white/20 px-6 py-10 text-center text-xl font-semibold text-white/60 @2xl:text-2xl">Any bonus points will appear here</p>
+      <% else %>
+        <ol class="<%= class_names("grid", dense ? "gap-2 @3xl:grid-cols-2" : "gap-3 @2xl:gap-4", "@5xl:grid-cols-3": adjustments.size > 16) %>">
+          <% adjustments.each do |adjustment| %>
+            <li id="<%= dom_id(adjustment) %>" class="<%= class_names("flex min-w-0 animate-pop items-center rounded-2xl bg-white/[0.06]", dense ? "gap-3 px-3 py-1" : "gap-4 px-4 py-3 @2xl:px-5 @2xl:py-4") %>" data-testid="bonus-entry">
+              <%= team_avatar(adjustment.team, size: 56, class: class_names("shrink-0", dense ? "size-9" : "size-11 @2xl:size-14")) %>
+              <div class="min-w-0 grow">
+                <p class="<%= class_names("truncate font-extrabold text-white", dense ? "text-lg" : "text-xl @2xl:text-2xl") %>"><%= adjustment.team.name %></p>
+                <% if adjustment.reason %>
+                  <p class="<%= class_names("truncate font-semibold text-white/60", dense ? "text-sm" : "text-base @2xl:text-lg") %>"><%= adjustment.reason %></p>
+                <% end %>
+              </div>
+              <p class="<%= class_names("display shrink-0 tabular-nums", dense ? "text-3xl" : "text-4xl @2xl:text-5xl", adjustment.points.positive? ? "text-success" : "text-error") %>"><%= adjustment.signed_points %></p>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    </div>
+  </div>
+</div>
