@@ -1,0 +1,126 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "Bonus points" do
+  let(:hunt) { create(:hunt, owner_id: "host", lock_password: "hunter2", presentation_slide: "bonus") }
+  let(:items) { hunt.items.order(:id).to_a }
+  let!(:leaders) { create(:team, hunt:, name: "Leaders") }
+  let!(:chasers) { create(:team, hunt:, name: "Chasers") }
+
+  before do
+    hunt.categories.first.update!(points: 5)
+    create(:photo_submission, item: items.first, team: leaders)
+    create(:photo_submission, item: items.second, team: leaders)
+    create(:photo_submission, item: items.first, team: chasers)
+    hunt.update!(presentation_slide: "bonus")
+  end
+
+  def open_big_screen
+    using_session(:big_screen) do
+      visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+    end
+  end
+
+  def take_the_remote
+    visit "/scavenger_hunts/#{hunt.code}/presenter"
+    find("summary", text: "Take the remote").click
+    fill_in "Results password", with: "hunter2"
+    click_on "Take it"
+    expect(page).to have_current_path("/scavenger_hunts/#{hunt.code}/presenter/remote")
+    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+  end
+
+  def add_bonus(team:, points:, reason: nil)
+    select team, from: "Team"
+    fill_in "Points", with: points
+    fill_in "Reason (optional)", with: reason if reason
+    click_on "Add to the big screen"
+  end
+
+  it "puts a bonus on the big screen and takes it off again" do
+    open_big_screen
+    take_the_remote
+    expect(page).to have_css("[data-testid='bonus-panel']")
+
+    select "Chasers", from: "Team"
+    click_on "+10"
+    expect(page).to have_field("Points", with: "10")
+    fill_in "Points", with: "3"
+    fill_in "Reason (optional)", with: "Best costume"
+    click_on "Add to the big screen"
+
+    using_session(:big_screen) do
+      expect(page).to have_css("[data-testid='bonus-entry']", text: /Chasers.*Best costume.*\+3/m)
+    end
+    expect(page).to have_css("[data-testid='bonus-made']", text: /Chasers.*Best costume.*\+3/m)
+    expect(page).to have_field("Points", with: "")
+    expect(page).to have_field("Reason (optional)", with: "")
+    expect(page).not_to have_text(/\d+ points?/)
+    expect(chasers.score_adjustments.sole).to have_attributes(points: 3, reason: "Best costume")
+
+    accept_confirm("Remove +3 for Chasers from every screen?") do
+      within("[data-testid='bonus-made']", text: "Chasers") { click_on "Remove" }
+    end
+
+    using_session(:big_screen) do
+      expect(page).to have_no_css("[data-testid='bonus-entry']")
+      expect(page).to have_css("[data-testid='bonus']", text: "Any bonus points will appear here")
+    end
+    expect(page).to have_no_css("[data-testid='bonus-made']")
+    expect(ScoreAdjustment.count).to eq(0)
+  end
+
+  it "keeps a half-typed bonus when the show refreshes" do
+    take_the_remote
+
+    select "Chasers", from: "Team"
+    fill_in "Points", with: "7"
+    fill_in "Reason (optional)", with: "Tidiest base"
+    find("body").click
+    hunt.reload.broadcast_presentation_update
+    sleep 0.5
+
+    expect(page).to have_select("Team", selected: "Chasers")
+    expect(page).to have_field("Points", with: "7")
+    expect(page).to have_field("Reason (optional)", with: "Tidiest base")
+  end
+
+  it "explains why it won't add zero points" do
+    take_the_remote
+
+    add_bonus(team: "Leaders", points: "0")
+
+    expect(page).to have_css("[data-testid='bonus-error']", text: "Points must be other than 0")
+    expect(ScoreAdjustment.count).to eq(0)
+  end
+
+  it "lets the organizer correct the scores in front of everyone after the reveal" do
+    open_big_screen
+    take_the_remote
+
+    click_on "Next"
+    expect(page).to have_css("[data-testid='current-item']", text: "Winner reveal")
+    click_on "Reveal the winners"
+    within("[data-testid='reveal-sheet']") { click_on "Reveal now" }
+    using_session(:big_screen) do
+      expect(page).to have_css("[data-testid='winner-name']", text: "Leaders")
+    end
+
+    click_on "Previous"
+    expect(page).to have_css("[data-testid='bonus-panel']")
+    add_bonus(team: "Chasers", points: "10", reason: "Found the golden egg")
+    using_session(:big_screen) do
+      expect(page).to have_css("[data-testid='bonus-entry']", text: /Chasers.*Found the golden egg.*\+10/m)
+    end
+
+    click_on "Next"
+    using_session(:big_screen) do
+      expect(page).to have_css("[data-testid='winner-name']", text: "Chasers")
+    end
+
+    visit "/scavenger_hunts/#{hunt.code}/results"
+    expect(page.all("tbody tr").first).to have_text("Chasers")
+  end
+end

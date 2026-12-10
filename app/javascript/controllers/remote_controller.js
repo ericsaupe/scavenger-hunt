@@ -1,12 +1,13 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = [ "button", "items", "reveal" ]
+  static targets = [ "button", "items", "reveal", "adjustmentForm", "points", "adjustmentError" ]
   static values = {
     url: String,
     playbackUrl: String,
     screenChatUrl: String,
     revealUrl: String,
+    adjustmentsUrl: String,
     playing: Boolean,
     video: Boolean,
   }
@@ -14,7 +15,7 @@ export default class extends Controller {
   connect() {
     this.inFlight = false
     this.onKeydown = (event) => {
-      if (event.target.closest("input, textarea") || document.querySelector(".modal-open, dialog[open]")) {
+      if (event.target.closest("input, textarea, select") || document.querySelector(".modal-open, dialog[open]")) {
         return
       }
       if (event.key === "ArrowRight") {
@@ -30,7 +31,10 @@ export default class extends Controller {
     }
     document.addEventListener("keydown", this.onKeydown)
     this.onBeforeMorphAttribute = (event) => {
-      if (event.target instanceof HTMLDialogElement && event.detail.attributeName === "open" && event.detail.mutationType === "remove") {
+      const { attributeName, mutationType } = event.detail
+      const openDialog = event.target instanceof HTMLDialogElement && attributeName === "open" && mutationType === "remove"
+      const typedValue = ["value", "selected"].includes(attributeName) && event.target.closest("[data-keep-typed-values]")
+      if (openDialog || typedValue) {
         event.preventDefault()
       }
     }
@@ -114,9 +118,44 @@ export default class extends Controller {
 
   async screenChat(event) {
     const toggle = event.target
-    const sent = await this.send(this.screenChatUrlValue, { screen_chat: toggle.checked ? toggle.dataset.on : toggle.dataset.off })
-    if (!sent) {
+    const response = await this.send(this.screenChatUrlValue, { screen_chat: toggle.checked ? toggle.dataset.on : toggle.dataset.off })
+    if (!response?.ok) {
       toggle.checked = !toggle.checked
+    }
+  }
+
+  quickAmount(event) {
+    this.pointsTarget.value = event.currentTarget.dataset.amount
+  }
+
+  async addAdjustment(event) {
+    event.preventDefault()
+    if (this.inFlight) {
+      return
+    }
+    const form = this.adjustmentFormTarget
+    const data = new FormData(form)
+    const response = await this.send(this.adjustmentsUrlValue, {
+      score_adjustment: { team_id: data.get("team_id"), points: data.get("points"), reason: data.get("reason") },
+    }, "POST")
+    if (!response) {
+      this.adjustmentErrorTarget.textContent = "That didn't go through. Check the connection and try again."
+    } else if (response.ok) {
+      this.adjustmentErrorTarget.textContent = ""
+      form.elements.points.value = ""
+      form.elements.reason.value = ""
+    } else if (response.status === 422) {
+      const { errors } = await response.json()
+      this.adjustmentErrorTarget.textContent = errors.join(" ")
+    } else {
+      this.adjustmentErrorTarget.textContent = "That didn't go through. Try again."
+    }
+  }
+
+  removeAdjustment(event) {
+    const { url, confirmText } = event.currentTarget.dataset
+    if (confirm(confirmText)) {
+      this.send(url, {}, "DELETE")
     }
   }
 
@@ -140,7 +179,7 @@ export default class extends Controller {
       if (!response.ok) {
         console.error(`Remote command failed with status ${response.status}`)
       }
-      return response.ok
+      return response
     } catch (error) {
       console.error(error)
       return false

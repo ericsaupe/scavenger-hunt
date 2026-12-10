@@ -64,6 +64,10 @@
     </button>
   </div>
 
+  <% if @slide.is_a?(Presentation::Bonus) %>
+    <%= render partial: "presentations/bonus_panel", locals: {slide: @slide, hunt: @hunt} %>
+  <% end %>
+
   <% if @slide.is_a?(Presentation::Finale) && @slide.sealed? %>
     <div class="rounded-3xl border-[1.5px] border-flag/50 bg-white/5 p-4" data-testid="reveal-panel">
       <p class="text-sm font-semibold text-white/60">The big screen is showing a sealed envelope</p>
