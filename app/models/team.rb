@@ -4,6 +4,7 @@ class Team < ApplicationRecord
   belongs_to :hunt
   has_many :submissions, dependent: :destroy
   has_many :items, through: :submissions
+  has_many :score_adjustments, dependent: :delete_all
 
   PENDING_UPLOADS_TTL = 5.minutes
   MAX_PENDING_REPORTERS = 25
@@ -69,7 +70,7 @@ class Team < ApplicationRecord
   end
 
   def score
-    submissions.with_points.found.joins(item: :category).sum("categories.points")
+    submissions.with_points.found.joins(item: :category).sum("categories.points") + score_adjustments.sum(:points)
   end
 
   def total_score

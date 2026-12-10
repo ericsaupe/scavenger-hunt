@@ -20,6 +20,7 @@ class Hunt < ApplicationRecord
   has_many :submissions, through: :items
   has_many :messages, dependent: :destroy
   has_many :teams, dependent: :destroy
+  has_many :score_adjustments, through: :teams
   has_many :push_subscriptions, dependent: :destroy
   belongs_to :victory_item, class_name: "Item", optional: true
 
