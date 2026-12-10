@@ -115,8 +115,9 @@ panel under Previous/Next:
 
 - A short form: team select (all teams in the hunt, by name), points as a
   signed integer number field, optional reason text field, and an "Add to the
-  big screen" button. Quick-amount chips (e.g. +5, +10, −5) are a nice-to-have
-  for the builder to decide.
+  big screen" button. Quick-amount chips (+5, +10, −5, −10) sit under the
+  points field. They only fill in the field; it stays editable, so any non-zero
+  whole number (2, −3, 25) can be typed in directly.
 - Below it, the adjustments already made, newest first, each with a remove
   button. Removing asks for confirmation with a lightweight confirm, since it
   also changes what the audience sees.
@@ -177,6 +178,5 @@ results page (builder may add a tooltip/title if cheap).
 ## Left to the builder
 
 - Exact copy, colours, icon and animation of the bonus slide and remote panel.
-- Whether quick-amount chips exist.
 - Fetch vs Turbo form for the remote panel, matching existing remote patterns.
 - Reason max length within roughly 40–80 characters.
