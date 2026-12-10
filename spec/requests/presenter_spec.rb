@@ -112,7 +112,7 @@ RSpec.describe "Presenter" do
       expect(response.body).to include("Bonus points 5 of 6", %(data-testid="bonus"), %(id="bonus_card"))
       expect(response.body).to include(ERB::Util.html_escape(first_team.name), ERB::Util.html_escape(second_team.name), "+10", "Best costume", "−5")
       entries = Nokogiri::HTML(response.body).css("[data-testid='bonus-entry']")
-      expect(entries.map { |entry| entry["id"] }).to eq(["score_adjustment_#{bonus.id}", "score_adjustment_#{penalty.id}"])
+      expect(entries.pluck("id")).to eq(["score_adjustment_#{bonus.id}", "score_adjustment_#{penalty.id}"])
       expect(response.body).not_to match(/\d+ points?/)
       expect(response.body).not_to include("Any bonus points will appear here")
 

@@ -12,11 +12,11 @@
     <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
       <label class="grid gap-1">
         <span class="text-sm font-semibold text-white/70">Points</span>
-        <input type="number" name="points" step="1" inputmode="numeric" placeholder="+10" required class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40" data-remote-target="points">
+        <input type="number" name="points" autocomplete="off" step="1" inputmode="numeric" placeholder="+10" required class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40" data-remote-target="points">
       </label>
       <label class="grid gap-1">
         <span class="text-sm font-semibold text-white/70">Reason (optional)</span>
-        <input type="text" name="reason" maxlength="<%= ScoreAdjustment::REASON_LIMIT %>" placeholder="Best costume" class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40">
+        <input type="text" name="reason" autocomplete="off" maxlength="<%= ScoreAdjustment::REASON_LIMIT %>" placeholder="Best costume" class="input input-lg w-full border-white/15 bg-white/10 text-white placeholder:text-white/40">
       </label>
     </div>
     <div class="flex flex-wrap gap-2" aria-label="Suggested amounts">
