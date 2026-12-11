@@ -11,7 +11,7 @@ class AnnouncementJob < ApplicationJob
 
     PushNotification.new(message.hunt, :announcements,
       title: "From the organizer",
-      body: message.content,
+      body: message.preview_text,
       url: my_hunt_path(hunt: message.hunt.code),
       except: message.user_id).deliver
   end

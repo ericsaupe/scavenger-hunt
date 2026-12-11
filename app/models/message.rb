@@ -45,6 +45,12 @@ class Message < ApplicationRecord
     end
   end
 
+  def preview_text
+    return content if content.present?
+
+    video? ? "Sent a video" : "Sent a photo"
+  end
+
   def own?(viewer_id)
     viewer_id.present? && user_id == viewer_id
   end

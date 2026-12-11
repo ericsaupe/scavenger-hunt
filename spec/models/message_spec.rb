@@ -107,4 +107,15 @@ RSpec.describe Message, :test_queue_adapter do
     message.remove!
     expect(message.media?).to be(false)
   end
+
+  describe "#preview_text" do
+    it "is the content when there is some" do
+      expect(build(:message, content: "Pizza at 7").preview_text).to eq("Pizza at 7")
+    end
+
+    it "falls back to the kind of media when the content is blank" do
+      expect(build(:message, :with_photo, content: nil).preview_text).to eq("Sent a photo")
+      expect(build(:message, :with_video, content: nil).preview_text).to eq("Sent a video")
+    end
+  end
 end

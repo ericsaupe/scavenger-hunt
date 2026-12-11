@@ -22,6 +22,46 @@ RSpec.describe "Messages" do
     post "/scavenger_hunts/#{hunt.code}/messages", params: {message: {content:, announcement:}.compact}, headers: turbo
   end
 
+  describe "POST /messages with media" do
+    def send_media(blob, content: "")
+      post "/scavenger_hunts/#{hunt.code}/messages", params: {message: {content:, media: blob.signed_id}}, headers: turbo
+    end
+
+    def upload(fixture, content_type: nil)
+      ActiveStorage::Blob.create_and_upload!(io: Rails.root.join("spec/fixtures", fixture).open, filename: File.basename(fixture), content_type:)
+    end
+
+    before do
+      get "/scavenger_hunts/#{hunt.code}/teams/#{team.id}"
+      set_name("Eric")
+    end
+
+    context "with chat_media on" do
+      before { Flipper.enable(:chat_media) }
+
+      it "creates a photo-only message" do
+        send_media(upload("test.jpg"))
+
+        expect(response).to have_http_status(:ok)
+        expect(hunt.messages.last.media).to be_attached
+      end
+
+      it "shows the composer error for an SVG" do
+        send_media(upload("avatar.svg", content_type: "image/svg+xml"))
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(hunt.messages.count).to eq(0)
+      end
+    end
+
+    it "ignores media when chat_media is off" do
+      send_media(upload("test.jpg"), content: "hi")
+
+      expect(response).to have_http_status(:ok)
+      expect(hunt.messages.last.media).not_to be_attached
+    end
+  end
+
   describe "POST /messages" do
     it "asks for a name before the first message" do
       send_message("Hello")

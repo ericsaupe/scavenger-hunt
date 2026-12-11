@@ -27,6 +27,7 @@ class MessagesController < ApplicationController
       organizer:,
       announcement:
     )
+    message.media = params[:message][:media] if Flipper.enabled?(:chat_media) && params[:message][:media].present?
     return composer_error(message.errors.full_messages.to_sentence) unless message.valid?
     return composer_error("One message a second, please.", status: :too_many_requests) unless ChatThrottle.allow?(@hunt, cookies[:user_id])
 
