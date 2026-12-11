@@ -521,4 +521,56 @@ RSpec.describe "Party chat" do
     expect(page).to have_text("Quiet Hunt")
     expect(Hunt.last.chat_enabled).to be(false)
   end
+
+  describe "photos and videos" do
+    before { Flipper.enable(:chat_media) }
+
+    def open_chat_when_connected
+      expect(page).to have_css("#party_chat_#{hunt.id} turbo-cable-stream-source[connected]", visible: :all)
+      open_chat
+    end
+
+    it "enlarges a chat photo to fill the screen and closes back to the chat" do
+      create(:message, :with_photo, hunt:, content: "Look at this")
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-message'] [data-testid='chat-media']")
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] img[src*='/rails/active_storage/']")
+      expect(page).to have_css("[data-testid='media-viewer-caption']", text: "Look at this")
+      page.driver.browser.action.send_keys(:escape).perform
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+      expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+    end
+
+    it "closes the viewer with its close button" do
+      create(:message, :with_photo, hunt:)
+      visit checklist_path(team)
+      open_chat_when_connected
+      find("[data-testid='chat-media']").click
+      find("[data-testid='media-viewer-close']").click
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+    end
+
+    it "plays a chat video in the viewer" do
+      message = create(:message, :with_video, hunt:)
+      TranscodeVideoJob.perform_now(message)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media'] img")
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] video[src*='/rails/active_storage/']")
+    end
+
+    it "shows a processing tile until the video can play, then the poster" do
+      allow(TranscodeVideoJob).to receive(:perform_later)
+      message = create(:message, :with_video, hunt:)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media']", text: "Processing video")
+      TranscodeVideoJob.perform_now(message)
+      expect(page).to have_css("[data-testid='chat-media'] img")
+      expect(page).to have_no_text("Processing video")
+    end
+  end
 end

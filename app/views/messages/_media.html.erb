@@ -1,0 +1,15 @@
+<% size = local_assigns.fetch(:size, :bubble) %>
+<% max_height = (size == :screen) ? "max-h-[220px]" : "max-h-[240px]" %>
+<% poster = message.poster_url(:small) %>
+<%= tag.button type: "button", class: "relative block overflow-hidden rounded-[14px] bg-base-300 text-left", aria: {label: message.video? ? "Play video" : "View photo"}, data: media_button_data(message) do %>
+  <% if message.image? %>
+    <%= tag.img src: message.small_variant_url, alt: "", loading: "lazy", class: "block h-60 #{max_height} w-auto max-w-full object-cover", style: "aspect-ratio: #{message.media_aspect_ratio}" %>
+  <% elsif poster %>
+    <%= tag.img src: poster, alt: "", loading: "lazy", class: "block h-60 #{max_height} w-auto max-w-full object-cover", style: "aspect-ratio: #{message.media_aspect_ratio}" %>
+  <% else %>
+    <span class="grid h-36 w-56 place-items-center bg-neutral text-sm font-semibold text-neutral-content"><%= "Processing video" if message.processing_video? %></span>
+  <% end %>
+  <% if message.video? %>
+    <span class="absolute inset-0 grid place-items-center" aria-hidden="true"><span class="grid size-12 place-items-center rounded-full bg-black/55 text-white"><%= icon :play, class: "size-6", solid: true %></span></span>
+  <% end %>
+<% end %>

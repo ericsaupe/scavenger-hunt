@@ -46,6 +46,9 @@ application.register("install", InstallController)
 import LiveController from "./live_controller"
 application.register("live", LiveController)
 
+import MediaViewerController from "./media_viewer_controller"
+application.register("media-viewer", MediaViewerController)
+
 import OfflineController from "./offline_controller"
 application.register("offline", OfflineController)
 
