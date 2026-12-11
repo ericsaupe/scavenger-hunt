@@ -33,7 +33,7 @@ export default class extends Controller {
     this.frameTarget.addEventListener("turbo:before-frame-render", this.onBeforeFrameRender)
     this.onMediaChange = () => this.updatePlaceholder()
     this.element.addEventListener("chat-media:change", this.onMediaChange)
-    this.onMediaSettle = () => this.resumeRender()
+    this.onMediaSettle = () => this.reloadHeld()
     this.element.addEventListener("chat-media:settle", this.onMediaSettle)
     this.onVisit = () => {
       this.visitStartedAt = Date.now()
@@ -171,7 +171,10 @@ export default class extends Controller {
   }
 
   reload() {
-    if (this.heldRender) return
+    if (this.heldRender) {
+      if (this.mediaBusy) return
+      this.resumeRender()
+    }
     const frame = this.frameTarget
     if (frame.src) {
       frame.reload()
@@ -201,9 +204,11 @@ export default class extends Controller {
 
   // Replacing the composer while the photo picker is open or an upload is
   // running would lose the pick or the upload, so the frame waits for it.
+  // The held page is stale by the time it lands (streamed messages, a new
+  // name), so letting it through is always followed by a fresh reload.
   beforeFrameRender(event) {
     if (event.target !== this.frameTarget) return
-    if (this.media?.busy) {
+    if (this.mediaBusy) {
       event.preventDefault()
       this.heldRender = event.detail.resume
     } else {
@@ -211,12 +216,19 @@ export default class extends Controller {
     }
   }
 
+  reloadHeld() {
+    if (this.heldRender) this.reload()
+  }
+
   resumeRender() {
-    if (!this.heldRender || this.media?.busy) return
     const resume = this.heldRender
     this.heldRender = null
     this.snapshotComposer()
     resume()
+  }
+
+  get mediaBusy() {
+    return this.hasFormTarget && this.formTarget.matches("[data-capturing], [data-media-busy]")
   }
 
   get media() {
@@ -334,6 +346,7 @@ export default class extends Controller {
   formTargetConnected(form) {
     this.onFetchResponse ||= (event) => this.keepFailedResponse(event)
     form.addEventListener("turbo:before-fetch-response", this.onFetchResponse)
+    setTimeout(() => this.reloadHeld())
   }
 
   formTargetDisconnected(form) {

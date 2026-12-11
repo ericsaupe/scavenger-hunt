@@ -19,7 +19,6 @@ export default class extends Controller {
 
   initialize() {
     this.generation = 0
-    this.uploading = false
     this.onReturn = () => {
       clearTimeout(this.returnTimer)
       this.returnTimer = setTimeout(() => {
@@ -28,9 +27,25 @@ export default class extends Controller {
     }
   }
 
+  connect() {
+    this.captureObserver = new MutationObserver(() => {
+      if (!this.element.hasAttribute("data-capturing")) this.settle()
+    })
+    this.captureObserver.observe(this.element, { attributes: true, attributeFilter: ["data-capturing"] })
+  }
+
   disconnect() {
+    this.captureObserver.disconnect()
     window.removeEventListener("focus", this.onReturn)
     clearTimeout(this.returnTimer)
+  }
+
+  get uploading() {
+    return this.element.hasAttribute("data-media-busy")
+  }
+
+  set uploading(on) {
+    this.element.toggleAttribute("data-media-busy", on)
   }
 
   get busy() {
@@ -73,11 +88,17 @@ export default class extends Controller {
       this.endCapture()
       return
     }
+    this.fieldTarget.value = ""
     const generation = ++this.generation
     const acceptHint = this.fieldTarget.getAttribute("accept")
     this.uploading = true
     this.element.removeAttribute("data-capturing")
     this.notice("")
+    this.revoke()
+    this.signedIdTarget.value = ""
+    this.kind = mediaType(file, acceptHint).startsWith("video/") ? "video" : "photo"
+    this.showPreview()
+    this.progress(null)
 
     const problem = await mediaProblem(file, {
       maxVideoBytes: this.maxVideoBytesValue,
@@ -90,12 +111,6 @@ export default class extends Controller {
       this.fail(problem)
       return
     }
-
-    this.revoke()
-    this.signedIdTarget.value = ""
-    this.kind = mediaType(file, acceptHint).startsWith("video/") ? "video" : "photo"
-    this.showPreview()
-    this.progress(null)
 
     const upload = await compressImage(file)
     if (generation !== this.generation) return

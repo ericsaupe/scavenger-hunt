@@ -700,6 +700,74 @@ RSpec.describe "Party chat" do
         expect(hunt.messages.last.media).to be_attached
       end
 
+      def tab_returns
+        page.execute_script(<<~JS)
+          Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
+          document.dispatchEvent(new Event("visibilitychange"))
+        JS
+      end
+
+      def stall_uploads
+        page.execute_script("XMLHttpRequest.prototype.send = function () {}")
+      end
+
+      it "catches up when the composer is replaced while a reload is held for an upload" do
+        open_composer
+        stall_uploads
+        attach_media
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Uploading photo")
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+        tab_returns
+        expect(page).to have_no_text("Missed while away")
+
+        click_on "Change name"
+        set_name("Eric S")
+        expect(page).to have_text("Missed while away")
+        expect(page).to have_text("Sending as Eric S, Blue Bandits")
+
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Later news") }
+        tab_returns
+        expect(page).to have_text("Later news")
+      end
+
+      it "catches up when the capture hold is cleared from outside" do
+        open_composer
+        page.execute_script("document.getElementById('chat-media-field').form.setAttribute('data-capturing', '')")
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+        tab_returns
+        expect(page).to have_no_text("Missed while away")
+
+        page.execute_script("document.querySelector('[data-capturing]').removeAttribute('data-capturing')")
+        expect(page).to have_text("Missed while away")
+
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Later news") }
+        tab_returns
+        expect(page).to have_text("Later news")
+      end
+
+      it "drops the earlier attachment as soon as another is picked" do
+        open_composer
+        attach_photo
+        expect(page.evaluate_script("document.getElementById('chat-media-field').files.length")).to eq(0)
+        stall_uploads
+        attach_media("video.mp4")
+
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Uploading video")
+        expect(page).to have_button("Send", disabled: true)
+        expect(find("#message_media", visible: :all).value).to eq("")
+      end
+
+      it "clears the attachment and says why when a picked file is refused" do
+        open_composer
+        attach_photo
+        attach_media("avatar.svg")
+
+        expect(page).to have_css("#chat_notice_#{hunt.id}", text: "That image type can't be used.")
+        expect(page).to have_no_css("[data-testid='chat-media-preview']")
+        expect(find("#message_media", visible: :all).value).to eq("")
+        expect(page).to have_button("Send", disabled: false)
+      end
+
       it "says why when an upload fails and keeps the caption" do
         open_composer
         fill_in "message_content", with: "Look at this"
