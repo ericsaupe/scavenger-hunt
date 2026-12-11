@@ -34,7 +34,7 @@ class MessagesController < ApplicationController
 
       message.media = blob
     end
-    return composer_error(message.errors.full_messages.to_sentence) unless message.valid?
+    return composer_error(message.errors.messages_for(:media).first || message.errors.full_messages.to_sentence) unless message.valid?
     return composer_error("One message a second, please.", status: :too_many_requests) unless ChatThrottle.allow?(@hunt, cookies[:user_id])
 
     message.save!

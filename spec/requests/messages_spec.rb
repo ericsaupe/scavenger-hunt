@@ -50,6 +50,8 @@ RSpec.describe "Messages" do
         send_media(upload("avatar.svg", content_type: "image/svg+xml"))
 
         expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(%(<template>That image type can't be used. Take a photo instead</template>))
+        expect(response.body).not_to include("Media")
         expect(hunt.messages.count).to eq(0)
       end
     end
