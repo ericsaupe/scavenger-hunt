@@ -35,8 +35,11 @@ class TranscodeVideoJob < ApplicationJob
   rescue ActiveStorage::IntegrityError
     refuse(record, source, INCOMPLETE)
   rescue => error
+    current = record.class.find_by(id: record.id)
+    return unless current&.playable_attachment&.blob == source
+
     Rails.error.report(error, handled: true, context: {record: record.to_global_id.to_s})
-    give_up(record, source)
+    give_up(current, source)
   end
 
   private
@@ -59,6 +62,6 @@ class TranscodeVideoJob < ApplicationJob
 
   def give_up(record, source)
     source.update!(metadata: source.metadata.merge(playback_failed: true))
-    record.touch if record.playable_attachment.blob == source
+    record.touch
   end
 end

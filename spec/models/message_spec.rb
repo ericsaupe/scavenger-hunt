@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Message, :test_queue_adapter do
+  include ActiveJob::TestHelper
+
   let(:hunt) { create(:hunt) }
 
   it "keeps content between 1 and 280 characters" do
@@ -106,6 +108,61 @@ RSpec.describe Message, :test_queue_adapter do
     expect(message.media?).to be(true)
     message.remove!
     expect(message.media?).to be(false)
+  end
+
+  describe "#remove!" do
+    def playback_for(message)
+      message.playback.attach(io: Rails.root.join("spec/fixtures/video.mp4").open, filename: "playback.mp4", content_type: "video/mp4")
+    end
+
+    it "purges the video and its playable copy" do
+      message = create(:message, :with_video, hunt:)
+      playback_for(message)
+      blobs = [message.media.blob, message.playback.blob]
+
+      expect { message.remove! }.to have_enqueued_job(ActiveStorage::PurgeJob).with(blobs.first)
+        .and have_enqueued_job(ActiveStorage::PurgeJob).with(blobs.second)
+
+      expect(message.reload.media).not_to be_attached
+      expect(message.playback).not_to be_attached
+    end
+
+    it "leaves no file behind once the purges run" do
+      message = create(:message, :with_photo, hunt:)
+      blob = message.media.blob
+
+      perform_enqueued_jobs { message.remove! }
+
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(message.reload).to be_removed
+    end
+
+    it "tells the chat once that the message was removed" do
+      message = create(:message, :with_video, hunt:)
+      playback_for(message)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+
+      message.remove!
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(hunt.chat_stream, hash_including(target: message)).once
+    end
+
+    it "still removes a text-only message" do
+      message = create(:message, hunt:)
+
+      expect { message.remove! }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+
+      expect(message.reload).to be_removed
+    end
+
+    it "takes the photo off the big screen" do
+      message = create(:message, :with_photo, hunt:)
+      hunt.update!(spotlight_message: message)
+
+      message.remove!
+
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
   end
 
   describe "#preview_text" do

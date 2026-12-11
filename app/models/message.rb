@@ -22,12 +22,14 @@ class Message < ApplicationRecord
 
   after_create_commit :broadcast_message
   after_update_commit :broadcast_removal, if: :saved_change_to_deleted_at?
-  after_update_commit :broadcast_media_update, if: -> { media.attached? && !saved_change_to_deleted_at? }
+  after_update_commit :broadcast_media_update, if: -> { media.attached? && !removed? }
 
   def remove!
     self.deleted_at = Time.current
     save!(validate: false)
     hunt.clear_spotlight! if hunt.reload.spotlight_message_id == id
+    media.purge_later if media.attached?
+    playback.purge_later if playback.attached?
   end
 
   def removed?

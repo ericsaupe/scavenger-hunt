@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe TranscodeVideoJob, :test_queue_adapter do
   include Rails.application.routes.url_helpers
+  include ActiveJob::TestHelper
 
   let(:submission) { create(:video_submission) }
   let(:log) { Tempfile.new("ffmpeg", Rails.root.join("tmp")) }
@@ -148,6 +149,53 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
 
     expect(submission.reload.playback).not_to be_attached
     expect(submission.photo.blob.filename.to_s).to eq("retake.jpg")
+  end
+
+  describe "with a chat video removed while it runs" do
+    let(:message) { create(:message, :with_video) }
+    let(:broadcasts) { [] }
+
+    before do
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to) do |_stream, options|
+        broadcasts << (options[:locals][:message].removed? ? :removed : :shown)
+      end
+      allow(Rails.error).to receive(:report)
+    end
+
+    it "does nothing for a message removed before it starts" do
+      message.remove!
+
+      described_class.perform_now(Message.find(message.id))
+
+      expect(ffmpeg_calls).to be_empty
+      expect(message.reload.playback).not_to be_attached
+    end
+
+    it "attaches no playable copy to a message removed during the conversion" do
+      allow(VideoTranscoder).to receive(:transcode).and_wrap_original do |original, *args|
+        Message.find(message.id).remove!
+        original.call(*args)
+      end
+
+      described_class.perform_now(message)
+
+      expect(message.reload.playback).not_to be_attached
+      expect(message.media).not_to be_attached
+      expect(Rails.error).not_to have_received(:report)
+      expect(broadcasts.drop_while { it == :shown }).to eq([:removed])
+    end
+
+    it "exits quietly when the removed message's file is already gone" do
+      allow(VideoTranscoder).to receive(:transcode) do
+        perform_enqueued_jobs { Message.find(message.id).remove! }
+        raise ActiveStorage::FileNotFoundError
+      end
+
+      described_class.perform_now(message)
+
+      expect(Rails.error).not_to have_received(:report)
+      expect(broadcasts.drop_while { it == :shown }).to eq([:removed])
+    end
   end
 
   it "does nothing while transcoding is switched off", :video_transcoding_off do
