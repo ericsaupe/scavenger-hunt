@@ -13,6 +13,9 @@ application.register("carousel", CarouselController)
 import ChatController from "./chat_controller"
 application.register("chat", ChatController)
 
+import ChatMediaController from "./chat_media_controller"
+application.register("chat-media", ChatMediaController)
+
 import ChecklistController from "./checklist_controller"
 application.register("checklist", ChecklistController)
 

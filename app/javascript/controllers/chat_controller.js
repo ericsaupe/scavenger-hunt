@@ -29,12 +29,12 @@ export default class extends Controller {
     document.addEventListener("keydown", this.onKeydown)
     this.onBeforeRender = (event) => this.syncWithRender(event)
     document.addEventListener("turbo:before-render", this.onBeforeRender)
-    this.onBeforeFrameRender = (event) => {
-      if (event.target === this.frameTarget) {
-        this.snapshotComposer()
-      }
-    }
+    this.onBeforeFrameRender = (event) => this.beforeFrameRender(event)
     this.frameTarget.addEventListener("turbo:before-frame-render", this.onBeforeFrameRender)
+    this.onMediaChange = () => this.updatePlaceholder()
+    this.element.addEventListener("chat-media:change", this.onMediaChange)
+    this.onMediaSettle = () => this.resumeRender()
+    this.element.addEventListener("chat-media:settle", this.onMediaSettle)
     this.onVisit = () => {
       this.visitStartedAt = Date.now()
     }
@@ -64,6 +64,8 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:before-render", this.onBeforeRender)
     this.frameTarget.removeEventListener("turbo:before-frame-render", this.onBeforeFrameRender)
+    this.element.removeEventListener("chat-media:change", this.onMediaChange)
+    this.element.removeEventListener("chat-media:settle", this.onMediaSettle)
     document.removeEventListener("turbo:visit", this.onVisit)
     document.removeEventListener("turbo:load", this.onLoad)
     this.unfollowViewport()
@@ -169,6 +171,7 @@ export default class extends Controller {
   }
 
   reload() {
+    if (this.heldRender) return
     const frame = this.frameTarget
     if (frame.src) {
       frame.reload()
@@ -196,10 +199,36 @@ export default class extends Controller {
     return box.hasAttribute("data-chat-organizer") ? "organizer" : "guest"
   }
 
+  // Replacing the composer while the photo picker is open or an upload is
+  // running would lose the pick or the upload, so the frame waits for it.
+  beforeFrameRender(event) {
+    if (event.target !== this.frameTarget) return
+    if (this.media?.busy) {
+      event.preventDefault()
+      this.heldRender = event.detail.resume
+    } else {
+      this.snapshotComposer()
+    }
+  }
+
+  resumeRender() {
+    if (!this.heldRender || this.media?.busy) return
+    const resume = this.heldRender
+    this.heldRender = null
+    this.snapshotComposer()
+    resume()
+  }
+
+  get media() {
+    if (!this.hasFormTarget) return null
+    return this.application.getControllerForElementAndIdentifier(this.formTarget, "chat-media")
+  }
+
   snapshotComposer() {
     this.draftInput = this.hasInputTarget ? this.inputTarget : null
     this.draft = this.draftInput?.value ?? null
     this.draftAnnouncement = this.hasAnnouncementToggleTarget && this.announcementToggleTarget.getAttribute("aria-pressed") === "true"
+    this.draftMedia = this.media?.draft ?? null
   }
 
   connectionChanged() {
@@ -349,7 +378,18 @@ export default class extends Controller {
     if (!this.hasAnnouncementToggleTarget) return
     this.announcementToggleTarget.setAttribute("aria-pressed", String(on))
     this.announcementTarget.value = on ? "1" : "0"
-    this.inputTarget.placeholder = on ? "Announce something to everyone" : "Say something to everyone"
+    this.updatePlaceholder()
+  }
+
+  updatePlaceholder() {
+    if (!this.hasInputTarget) return
+    if (this.inputTarget.form?.hasAttribute("data-media-attached")) {
+      this.inputTarget.placeholder = "Add a caption"
+    } else if (this.hasAnnouncementToggleTarget && this.announcementToggleTarget.getAttribute("aria-pressed") === "true") {
+      this.inputTarget.placeholder = "Announce something to everyone"
+    } else {
+      this.inputTarget.placeholder = "Say something to everyone"
+    }
   }
 
   editName() {
@@ -372,8 +412,12 @@ export default class extends Controller {
       if (this.draftAnnouncement) {
         this.setAnnouncement(true)
       }
+      if (this.draftMedia) {
+        input.form?.setAttribute("data-chat-media-draft-value", JSON.stringify(this.draftMedia))
+      }
       this.draft = null
       this.draftAnnouncement = false
+      this.draftMedia = null
       this.draftInput = null
     }
     if (this.pendingFocus && this.open) {
