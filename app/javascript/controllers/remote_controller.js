@@ -8,6 +8,7 @@ export default class extends Controller {
     screenChatUrl: String,
     revealUrl: String,
     adjustmentsUrl: String,
+    spotlightUrl: String,
     playing: Boolean,
     video: Boolean,
   }
@@ -123,6 +124,10 @@ export default class extends Controller {
     if (!response?.ok) {
       toggle.checked = !toggle.checked
     }
+  }
+
+  clearSpotlight() {
+    this.send(this.spotlightUrlValue, {}, "DELETE")
   }
 
   quickAmount(event) {

@@ -1,4 +1,5 @@
 <% viewer_id = local_assigns[:viewer_id] %>
+<% media_size = local_assigns.fetch(:media_size, :bubble) %>
 <%= tag.div id: dom_id(message), class: "message", data: {message_id: message.id, sender: message.sender_token, own: ("" if message.own?(viewer_id)), announcement: ("" if message.announcement?), removed: ("" if message.removed?), testid: "chat-message"}.compact do %>
   <span class="message-avatar relative">
     <%= sender_avatar(message, size: 36) %>
@@ -18,13 +19,19 @@
       <span><%= message.sender_name %></span>
       <time datetime="<%= message.created_at.iso8601 %>" data-chat-time><%= message.created_at.strftime("%-l:%M") %></time>
     </p>
-    <div class="message-bubble">
+    <% with_media = !message.removed? && message.media? %>
+    <%= tag.div class: ["message-bubble", ("w-fit p-1" if with_media)] do %>
       <% if message.removed? %>
         Message removed
       <% else %>
-        <%= message.content %>
+        <% if with_media %>
+          <%= render partial: "messages/media", locals: {message:, size: media_size} %>
+        <% end %>
+        <% if message.content.present? %>
+          <%= tag.p message.content, class: ("w-0 min-w-full px-2.5 pb-1.5 pt-1.5" if with_media) %>
+        <% end %>
       <% end %>
-    </div>
+    <% end %>
   </div>
   <% unless message.removed? %>
     <%= form_with url: hunt_message_path(message.hunt.code, message), method: :delete, authenticity_token: false, class: "message-remove shrink-0", data: {turbo_confirm: "Remove this message for everyone?"} do %>

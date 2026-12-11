@@ -1,0 +1,26 @@
+<%= tag.div id: "spotlight_#{message.id}", class: "fixed inset-0 z-40 bg-black text-white", data: {testid: "spotlight"} do %>
+  <% if message.video? %>
+    <%= tag.div class: "absolute inset-0", data: spotlight_playback_data(hunt) do %>
+      <%= video_tag(message.media_url, id: "spotlight_#{message.id}_video", preload: "auto", playsinline: true, muted: true, loop: true, poster: message.poster_url, class: "absolute inset-0 size-full object-contain", data: {playback_target: "video"}) %>
+      <button type="button" id="spotlight_<%= message.id %>_sound_button" class="btn btn-sm absolute right-6 top-6 bg-white/90 text-[#1b1f24]" hidden data-turbo-permanent data-action="playback#enableSound" data-playback-target="soundButton">Tap to enable sound</button>
+    <% end %>
+  <% else %>
+    <%= image_tag(message.large_variant_url, id: "spotlight_#{message.id}_photo", class: "absolute inset-0 size-full object-contain", alt: message.content.presence || "#{message.sender_name}'s photo") %>
+  <% end %>
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/85 via-black/40 to-transparent"></div>
+  <div class="absolute bottom-10 left-10 w-[440px] max-w-[calc(100%-5rem)]">
+    <p class="flex items-center gap-2 text-base font-extrabold uppercase tracking-wide text-flag"><%= icon :chat_bubble, class: "size-5" %>From the party chat</p>
+    <% if message.content.present? %>
+      <p class="<%= spotlight_caption_classes(message.content) %>" data-testid="spotlight-caption"><%= message.content %></p>
+    <% end %>
+    <div class="mt-5 flex items-center gap-3">
+      <%= sender_avatar(message, size: 52) %>
+      <div class="min-w-0 leading-tight">
+        <p class="truncate text-2xl font-bold"><%= message.sender_name %></p>
+        <% if (team = spotlight_team(message)) %>
+          <p class="mt-0.5 truncate text-xl text-white/65"><%= team %></p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>

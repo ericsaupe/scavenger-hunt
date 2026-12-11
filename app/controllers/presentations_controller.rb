@@ -52,6 +52,19 @@ class PresentationsController < ApplicationController
     head :no_content
   end
 
+  def spotlight
+    message = @hunt.messages.find_by(id: params[:message_id])
+    return head :unprocessable_content unless message&.spotlightable?
+
+    @hunt.spotlight!(message)
+    head :no_content
+  end
+
+  def clear_spotlight
+    @hunt.clear_spotlight!
+    head :no_content
+  end
+
   def claim
     if @hunt.owner_password_matches?(params[:password])
       @hunt.hand_remote_to!(cookies[:user_id])

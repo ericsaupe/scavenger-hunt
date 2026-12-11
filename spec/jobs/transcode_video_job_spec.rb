@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe TranscodeVideoJob, :test_queue_adapter do
   include Rails.application.routes.url_helpers
+  include ActiveJob::TestHelper
 
   let(:submission) { create(:video_submission) }
   let(:log) { Tempfile.new("ffmpeg", Rails.root.join("tmp")) }
@@ -55,6 +56,16 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
     expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with("submissions_#{submission.team_id}", hash_including(target: submission)).at_least(:once)
   end
 
+  it "broadcasts the chat bubble again once a message video can play" do
+    message = create(:message, :with_video)
+    allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+
+    described_class.perform_now(message)
+
+    expect(message.reload.playback).to be_attached
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(message.hunt.chat_stream, hash_including(target: message)).at_least(:once)
+  end
+
   it "reports a failed conversion, leaves the original in use and stops the row saying processing" do
     ENV["FAKE_FFMPEG_FAIL"] = "1"
     allow(Rails.error).to receive(:report)
@@ -62,7 +73,7 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
 
     described_class.perform_now(submission)
 
-    expect(Rails.error).to have_received(:report).with(an_instance_of(VideoTranscoder::Error), handled: true, context: {submission_id: submission.id})
+    expect(Rails.error).to have_received(:report).with(an_instance_of(VideoTranscoder::Error), handled: true, context: {record: submission.to_global_id.to_s})
     expect(submission.reload.playback).not_to be_attached
     expect(submission.media_url).to eq(rails_blob_path(submission.photo))
     expect(submission.poster_url).to be_nil
@@ -140,6 +151,53 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
     expect(submission.photo.blob.filename.to_s).to eq("retake.jpg")
   end
 
+  describe "with a chat video removed while it runs" do
+    let(:message) { create(:message, :with_video) }
+    let(:broadcasts) { [] }
+
+    before do
+      allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to) do |_stream, options|
+        broadcasts << (options[:locals][:message].removed? ? :removed : :shown)
+      end
+      allow(Rails.error).to receive(:report)
+    end
+
+    it "does nothing for a message removed before it starts" do
+      message.remove!
+
+      described_class.perform_now(Message.find(message.id))
+
+      expect(ffmpeg_calls).to be_empty
+      expect(message.reload.playback).not_to be_attached
+    end
+
+    it "attaches no playable copy to a message removed during the conversion" do
+      allow(VideoTranscoder).to receive(:transcode).and_wrap_original do |original, *args|
+        Message.find(message.id).remove!
+        original.call(*args)
+      end
+
+      described_class.perform_now(message)
+
+      expect(message.reload.playback).not_to be_attached
+      expect(message.media).not_to be_attached
+      expect(Rails.error).not_to have_received(:report)
+      expect(broadcasts.drop_while { it == :shown }).to eq([:removed])
+    end
+
+    it "exits quietly when the removed message's file is already gone" do
+      allow(VideoTranscoder).to receive(:transcode) do
+        perform_enqueued_jobs { Message.find(message.id).remove! }
+        raise ActiveStorage::FileNotFoundError
+      end
+
+      described_class.perform_now(message)
+
+      expect(Rails.error).not_to have_received(:report)
+      expect(broadcasts.drop_while { it == :shown }).to eq([:removed])
+    end
+  end
+
   it "does nothing while transcoding is switched off", :video_transcoding_off do
     described_class.perform_now(submission)
 
@@ -156,6 +214,54 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
 
     expect(ffmpeg_calls).to be_empty
     expect(photo.reload.playback).not_to be_attached
+  end
+
+  describe "sharing the conversion slot with chat videos" do
+    def waiting_transcode(priority)
+      GoodJob::Job.create!(active_job_id: SecureRandom.uuid, job_class: described_class.name, queue_name: "default", priority:, labels: ["transcode_video"], scheduled_at: 5.seconds.from_now)
+    end
+
+    def perform_on_worker(record)
+      job = described_class.new(record)
+      allow(GoodJob::CurrentThread).to receive(:active_job_id).and_return(job.job_id)
+      job.perform_now
+    end
+
+    it "queues a chat video behind the team's photos and videos" do
+      expect { create(:message, :with_video) }.to have_enqueued_job(described_class).at_priority(described_class::CHAT_PRIORITY)
+      expect(described_class::CHAT_PRIORITY).to be > GoodJob::Job::DEFAULT_PRIORITY
+
+      submission
+      transcode = enqueued_jobs.find { it[:job] == described_class && it[:args] == [{"_aj_globalid" => submission.to_global_id.to_s}] }
+      expect(transcode).to include(priority: nil)
+    end
+
+    it "waits while a team's video is waiting for the slot, and keeps its place behind it" do
+      message = create(:message, :with_video)
+      waiting_transcode(GoodJob::Job::DEFAULT_PRIORITY)
+
+      expect { perform_on_worker(message) }.to have_enqueued_job(described_class).with(message).at_priority(described_class::CHAT_PRIORITY)
+
+      expect(ffmpeg_calls).to be_empty
+      expect(message.reload.playback).not_to be_attached
+    end
+
+    it "converts a chat video when no team video is waiting" do
+      message = create(:message, :with_video)
+      waiting_transcode(described_class::CHAT_PRIORITY)
+
+      perform_on_worker(message)
+
+      expect(message.reload.playback).to be_attached
+    end
+
+    it "never holds a team's video back for a chat video" do
+      waiting_transcode(described_class::CHAT_PRIORITY)
+
+      perform_on_worker(submission)
+
+      expect(submission.reload.playback).to be_attached
+    end
   end
 
   it "runs one conversion at a time on the worker" do

@@ -73,7 +73,7 @@ RSpec.describe "Big screen chat" do
     using_session(:big_screen) do
       expect(page).to have_css("[data-testid='screen-chat']")
       expect(page).to have_css("[data-testid='screen-chat-summary']", text: "0 people, 1 team")
-      expect(page).to have_text("Chat from your phone. Messages show here for a minute.")
+      expect(page).to have_text("Chat from your phone.")
       expect(page).to have_css("[data-testid='join-line']", text: "Follow, vote and chat on your phone")
       expect(page).to have_css("img#submission_#{@photo.id}_photo")
       expect(width_of("[data-testid='screen-chat']")).to eq(460)
@@ -197,7 +197,7 @@ RSpec.describe "Big screen chat" do
     end
   end
 
-  it "keeps eight messages, drops each after its minute and loses removed ones at once" do
+  it "keeps eight messages and loses removed ones at once" do
     hunt.update!(screen_chat: "all", remote_holder_id: "host")
     create_list(:message, 9, hunt:, content: "Warm-up")
     earliest = hunt.messages.order(:id).first
@@ -206,19 +206,91 @@ RSpec.describe "Big screen chat" do
     expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 8)
     expect(page).not_to have_css("##{ActionView::RecordIdentifier.dom_id(earliest)}")
 
-    page.execute_script("document.querySelector('[data-testid=screen-chat]').dataset.screenChatTtlValue = '1500'")
-    create(:message, hunt:, content: "Blink and you miss it")
-    expect(page).to have_css("[data-testid='chat-message']", text: "Blink and you miss it")
-    expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 8)
-    expect(page).to have_no_css("[data-testid='chat-message']", text: "Blink and you miss it", wait: 5)
-    expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 7)
-
-    page.execute_script("document.querySelector('[data-testid=screen-chat]').dataset.screenChatTtlValue = '60000'")
     regretted = create(:message, hunt:, content: "Take that back")
     expect(page).to have_css("[data-testid='chat-message']", text: "Take that back")
     regretted.remove!
     expect(page).to have_no_css("[data-testid='chat-message']", text: "Take that back")
     expect(page).not_to have_text("Message removed")
+  end
+
+  it "keeps an old message on the big screen" do
+    hunt.update!(screen_chat: "all")
+    create(:message, hunt:, content: "From the start", created_at: 45.minutes.ago)
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list']", text: "From the start")
+  end
+
+  it "shows only the newest eight" do
+    hunt.update!(screen_chat: "all")
+    9.times { |i| create(:message, hunt:, content: "m#{i}") }
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list']", text: "m8")
+    expect(page).to have_no_css("[data-testid='screen-chat-list']", text: "m0")
+  end
+
+  it "shows a chat photo in the sidebar and mentions media in the footer" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    create(:message, :with_photo, hunt:, content: nil)
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")
+    expect(page).to have_text("Chat from your phone. Photos and videos show up here too.")
+  end
+
+  def sidebar_layout
+    page.evaluate_script(<<~JS)
+      (() => {
+        const list = document.querySelector("[data-testid='screen-chat-list']").getBoundingClientRect()
+        const aside = document.querySelector("[data-testid='screen-chat']").getBoundingClientRect()
+        const footer = document.querySelector("[data-testid='screen-chat'] > p:last-child").getBoundingClientRect()
+        const rows = [...document.querySelectorAll("[data-testid='screen-chat-list'] > [data-message-id]")].map((row) => row.getBoundingClientRect())
+        const newest = rows[rows.length - 1]
+        const title = document.querySelector("[data-testid='screen-chat'] h2").getBoundingClientRect()
+        const hit = document.elementFromPoint(title.left + title.width / 2, title.top + title.height / 2)
+        const media = document.querySelector("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")?.getBoundingClientRect()
+        return {
+          listBottom: list.bottom, footerTop: footer.top, footerBottom: footer.bottom, asideBottom: aside.bottom,
+          asideRight: aside.right, viewport: innerHeight, rows: rows.length,
+          newestBottom: newest?.bottom, newestHeight: newest?.height, mediaHeight: media?.height,
+          maxRight: Math.max(...rows.map((row) => row.right)),
+          titleVisible: hit?.tagName === "H2",
+          docScrolls: document.documentElement.scrollHeight > innerHeight + 1
+        }
+      })()
+    JS
+  end
+
+  it "keeps eight messages with tall media inside the screen" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    emulate_viewport(1280, 720)
+    8.times { |i| create(:message, :with_photo, hunt:, content: "pic #{i}") }
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-message-id]", count: 8, visible: :all)
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img", count: 8, visible: :all)
+    eventually { sidebar_layout["mediaHeight"].to_f.round == 220 && page.evaluate_script("document.getAnimations().length") == 0 }
+
+    layout = sidebar_layout
+    expect(layout["newestBottom"]).to be <= layout["listBottom"] + 1
+    expect(layout["newestHeight"]).to be > 220
+    expect(layout["maxRight"]).to be <= layout["asideRight"]
+    expect(layout["listBottom"]).to be <= layout["footerTop"] + 1
+    expect(layout["footerBottom"]).to be <= layout["viewport"]
+    expect(layout["asideBottom"]).to be <= layout["viewport"]
+    expect(layout["docScrolls"]).to be(false)
+    expect(layout["titleVisible"]).to be(true)
+  end
+
+  it "renders a photo that arrives live at the sidebar size" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    visit big_screen_path
+    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+
+    create(:message, :with_photo, hunt:, content: "Live one")
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-message']", text: "Live one")
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")
+    eventually { (sidebar_layout["mediaHeight"].to_f - 220).abs <= 1 }
   end
 
   it "brings back eligible recent messages when the mode changes" do

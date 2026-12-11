@@ -27,6 +27,8 @@ Rails.application.routes.draw do
       post :reveal
       patch :playback
       patch :screen_chat
+      patch :spotlight
+      delete :spotlight, action: :clear_spotlight
     end
     resources :score_adjustments, only: %i[create destroy]
     resource :push_subscription, only: %i[create update destroy]

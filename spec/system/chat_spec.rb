@@ -370,6 +370,34 @@ RSpec.describe "Party chat" do
       expect(page).to have_no_css("[data-testid='chat-remove']", visible: :visible)
     end
 
+    it "fits the organizer's placeholders in the field beside the megaphone and attach buttons on a phone" do
+      Flipper.enable(:chat_media)
+      emulate_viewport(390, 844)
+      visit "/scavenger_hunts/#{hunt.code}/presenter"
+      click_on "Take the remote"
+      expect(page).to have_css("[data-chat-box][data-chat-organizer]", visible: :all)
+      open_chat
+      set_name("Host")
+      expect(page).to have_css("[data-testid='chat-attach']")
+
+      fits = <<~JS
+        (() => {
+          const input = document.querySelector("[data-chat-target='input']")
+          const style = getComputedStyle(input)
+          const context = document.createElement("canvas").getContext("2d")
+          context.font = style.font
+          const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          return context.measureText(input.placeholder).width <= room
+        })()
+      JS
+      expect(page).to have_field("message_content", placeholder: "Message everyone")
+      expect(page.evaluate_script(fits)).to be(true)
+
+      find("[data-testid='chat-announcement-toggle']").click
+      expect(page).to have_field("message_content", placeholder: "Announce to all")
+      expect(page.evaluate_script(fits)).to be(true)
+    end
+
     it "lets the host announce from the remote without leaving it" do
       visit "/scavenger_hunts/#{hunt.code}/presenter"
       click_on "Take the remote"
@@ -520,5 +548,306 @@ RSpec.describe "Party chat" do
     click_on "Create hunt"
     expect(page).to have_text("Quiet Hunt")
     expect(Hunt.last.chat_enabled).to be(false)
+  end
+
+  describe "photos and videos" do
+    before { Flipper.enable(:chat_media) }
+
+    def open_chat_when_connected
+      expect(page).to have_css("#party_chat_#{hunt.id} turbo-cable-stream-source[connected]", visible: :all)
+      open_chat
+    end
+
+    it "enlarges a chat photo to fill the screen and closes back to the chat" do
+      create(:message, :with_photo, hunt:, content: "Look at this")
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-message'] [data-testid='chat-media']")
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] img[src*='/rails/active_storage/']")
+      expect(page).to have_css("[data-testid='media-viewer-caption']", text: "Look at this")
+      page.driver.browser.action.send_keys(:escape).perform
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+      expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+    end
+
+    it "wraps a long caption to the photo's width instead of widening the bubble" do
+      create(:message, :with_photo, hunt:, content: "Snow angel for the bonus round! Sidewalk edition and a very long caption to wrap")
+      emulate_viewport(390, 844)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media']")
+
+      widths = page.evaluate_script(<<~JS)
+        (() => {
+          const bubble = document.querySelector("[data-testid='chat-message'] .message-bubble")
+          const media = bubble.querySelector("[data-testid='chat-media']")
+          return {bubble: bubble.getBoundingClientRect().width, media: media.getBoundingClientRect().width}
+        })()
+      JS
+      expect(widths["bubble"]).to be <= widths["media"] + 8 + 1
+    end
+
+    it "closes the viewer with its close button" do
+      create(:message, :with_photo, hunt:)
+      visit checklist_path(team)
+      open_chat_when_connected
+      find("[data-testid='chat-media']").click
+      find("[data-testid='media-viewer-close']").click
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+    end
+
+    it "plays a chat video in the viewer" do
+      message = create(:message, :with_video, hunt:)
+      TranscodeVideoJob.perform_now(message)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media'] img")
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] video[src*='/rails/active_storage/']")
+    end
+
+    it "keeps keyboard focus inside the viewer so its video controls are reachable" do
+      message = create(:message, :with_video, hunt:)
+      TranscodeVideoJob.perform_now(message)
+      visit checklist_path(team)
+      open_chat_when_connected
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] video")
+      find("[data-testid='media-viewer-close']").send_keys(:tab)
+      expect(page.evaluate_script("document.activeElement.closest('[data-testid=media-viewer]') !== null")).to be(true)
+      expect(page.evaluate_script("document.activeElement.tagName")).to eq("VIDEO")
+    end
+
+    it "shows a processing tile until the video can play, then the poster" do
+      allow(TranscodeVideoJob).to receive(:perform_later)
+      message = create(:message, :with_video, hunt:)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media-processing']", text: "Processing video")
+      expect(page).to have_no_css("button[data-testid='chat-media']")
+      TranscodeVideoJob.perform_now(message)
+      expect(page).to have_css("button[data-testid='chat-media'] img")
+      expect(page).to have_no_text("Processing video")
+    end
+
+    describe "attaching from the composer" do
+      def open_composer
+        visit checklist_path(team)
+        open_chat_when_connected
+        set_name("Eric")
+      end
+
+      def attach_media(fixture = "test.jpg")
+        attach_file "chat-media-field", Rails.root.join("spec/fixtures", fixture), make_visible: true
+      end
+
+      def attach_photo
+        attach_media
+        expect(page).to have_css("[data-testid='chat-media-preview'] img")
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Photo ready")
+      end
+
+      it "sends a photo with a caption" do
+        open_composer
+        expect(page).to have_field("message_content", placeholder: "Message everyone")
+        attach_photo
+        expect(page).to have_field("message_content", placeholder: "Add a caption")
+        expect(page).to have_button("Remove the photo")
+        fill_in "message_content", with: "Found the inflatable Grinch"
+        click_on "Send"
+
+        expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
+        expect(page).to have_css("[data-testid='chat-message'][data-own]", text: "Found the inflatable Grinch")
+        expect(page).to have_no_css("[data-testid='chat-media-preview']")
+        expect(page).to have_field("message_content", with: "", placeholder: "Message everyone")
+        message = hunt.messages.sole
+        expect(message.content).to eq("Found the inflatable Grinch")
+        expect(message.media).to be_attached
+      end
+
+      it "sends a photo with no caption" do
+        open_composer
+        attach_photo
+        click_on "Send"
+
+        expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
+        expect(hunt.messages.sole.content).to be_blank
+      end
+
+      it "drops the photo when it is removed before sending" do
+        open_composer
+        attach_photo
+        click_on "Remove the photo"
+
+        expect(page).to have_no_css("[data-testid='chat-media-preview']")
+        expect(page).to have_field("message_content", placeholder: "Message everyone")
+        fill_in "message_content", with: "Just words"
+        click_on "Send"
+        expect(page).to have_css("[data-testid='chat-message'][data-own]", text: "Just words")
+        expect(hunt.messages.sole.media).not_to be_attached
+      end
+
+      it "sends a video and shows it processing", :test_queue_adapter do
+        open_composer
+        attach_media("video.mp4")
+        expect(page).to have_css("[data-testid='chat-media-preview'] video", visible: :all)
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Video ready")
+        expect(page).to have_button("Remove the video")
+        click_on "Send"
+
+        expect(page).to have_css("[data-testid='chat-message'][data-own] [data-testid='chat-media-processing']")
+        expect(hunt.messages.sole).to be_video
+      end
+
+      it "keeps an attached photo when the chat reloads before sending" do
+        open_composer
+        fill_in "message_content", with: "Half a caption"
+        attach_photo
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+
+        page.execute_script(<<~JS)
+          Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
+          document.dispatchEvent(new Event("visibilitychange"))
+        JS
+        expect(page).to have_text("Missed while away")
+        expect(page).to have_css("[data-testid='chat-media-preview'] img")
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Photo ready")
+        expect(page).to have_field("message_content", with: "Half a caption", placeholder: "Add a caption")
+
+        click_on "Send"
+        expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
+        expect(hunt.messages.last.content).to eq("Half a caption")
+        expect(hunt.messages.last.media).to be_attached
+      end
+
+      it "holds a chat reload until a running upload finishes" do
+        open_composer
+        page.execute_script(<<~JS)
+          const send = XMLHttpRequest.prototype.send
+          XMLHttpRequest.prototype.send = function (...args) { setTimeout(() => send.apply(this, args), 1500) }
+        JS
+        attach_media
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Uploading photo")
+        expect(page).to have_button("Send", disabled: true)
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+
+        page.execute_script(<<~JS)
+          Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
+          document.dispatchEvent(new Event("visibilitychange"))
+        JS
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Photo ready", wait: 10)
+        expect(page).to have_text("Missed while away")
+        expect(page).to have_css("[data-testid='chat-media-preview'] img")
+
+        click_on "Send"
+        expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
+        expect(hunt.messages.last.media).to be_attached
+      end
+
+      def tab_returns
+        page.execute_script(<<~JS)
+          Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
+          document.dispatchEvent(new Event("visibilitychange"))
+        JS
+      end
+
+      def stall_uploads
+        page.execute_script("XMLHttpRequest.prototype.send = function () {}")
+      end
+
+      it "catches up when the composer is replaced while a reload is held for an upload" do
+        open_composer
+        stall_uploads
+        attach_media
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Uploading photo")
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+        tab_returns
+        expect(page).to have_no_text("Missed while away")
+
+        click_on "Change name"
+        set_name("Eric S")
+        expect(page).to have_text("Missed while away")
+        expect(page).to have_text("Sending as Eric S, Blue Bandits")
+
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Later news") }
+        tab_returns
+        expect(page).to have_text("Later news")
+      end
+
+      it "catches up when the capture hold is cleared from outside" do
+        open_composer
+        page.execute_script("document.getElementById('chat-media-field').form.setAttribute('data-capturing', '')")
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Missed while away") }
+        tab_returns
+        expect(page).to have_no_text("Missed while away")
+
+        page.execute_script("document.querySelector('[data-capturing]').removeAttribute('data-capturing')")
+        expect(page).to have_text("Missed while away")
+
+        Message.suppressing_turbo_broadcasts { create(:message, hunt:, content: "Later news") }
+        tab_returns
+        expect(page).to have_text("Later news")
+      end
+
+      it "drops the earlier attachment as soon as another is picked" do
+        open_composer
+        attach_photo
+        expect(page.evaluate_script("document.getElementById('chat-media-field').files.length")).to eq(0)
+        stall_uploads
+        attach_media("video.mp4")
+
+        expect(page).to have_css("[data-testid='chat-media-preview']", text: "Uploading video")
+        expect(page).to have_button("Send", disabled: true)
+        expect(find("#message_media", visible: :all).value).to eq("")
+      end
+
+      it "clears the attachment and says why when a picked file is refused" do
+        open_composer
+        attach_photo
+        attach_media("avatar.svg")
+
+        expect(page).to have_css("#chat_notice_#{hunt.id}", text: "That image type can't be used. Try a JPEG, PNG or HEIC photo.")
+        expect(page).to have_no_css("[data-testid='chat-media-preview']")
+        expect(find("#message_media", visible: :all).value).to eq("")
+        expect(page).to have_button("Send", disabled: false)
+      end
+
+      it "says why when an upload fails and keeps the caption" do
+        open_composer
+        fill_in "message_content", with: "Look at this"
+        page.execute_script("document.querySelector('[data-controller~=chat-media]').dataset.chatMediaDirectUploadUrlValue = '/rails/active_storage/direct_uploads/unreachable'")
+        attach_media
+
+        expect(page).to have_css("#chat_notice_#{hunt.id}", text: "Your photo couldn't be uploaded. Check your connection and try again.", wait: 10)
+        expect(page).to have_field("message_content", with: "Look at this")
+        expect(page).to have_no_css("[data-testid='chat-media-preview']")
+        expect(hunt.messages).to be_empty
+      end
+
+      it "lets the organizer announce a photo with no caption" do
+        visit checklist_path(team)
+        hunt.update!(owner_id: viewer_id)
+        visit checklist_path(team)
+        open_chat_when_connected
+        set_name("Host")
+        find("[data-testid='chat-announcement-toggle']").click
+        attach_photo
+        click_on "Send"
+
+        expect(page).to have_css("[data-testid='chat-message'][data-announcement] button[data-testid='chat-media'] img")
+        expect(page).to have_css("[data-testid='chat-pinned']", text: "Sent a photo")
+        expect(hunt.messages.sole).to have_attributes(announcement: true, content: be_blank)
+      end
+    end
+  end
+
+  it "has no attach button when chat_media is off" do
+    visit checklist_path(team)
+    open_chat
+    set_name("Eric")
+    expect(page).to have_css("#message_content")
+    expect(page).to have_no_css("[data-testid='chat-attach']")
+    expect(page).to have_no_css("#chat-media-field", visible: :all)
   end
 end

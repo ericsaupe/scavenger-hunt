@@ -218,13 +218,14 @@ RSpec.describe "Presenter" do
         hunt.update!(presentation_slide: "submission:#{first.id}", screen_chat: "all")
       end
 
-      it "shows recent messages beside the photo and subscribes to the chat" do
+      it "shows the chat beside the photo and subscribes to the chat" do
         get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
 
-        expect(response.body).to include(%(data-testid="screen-chat"), "Party chat", "3 people, 1 team", "Chat from your phone. Messages show here for a minute.")
+        expect(response.body).to include(%(data-testid="screen-chat"), "Party chat", "3 people, 1 team", "Chat from your phone.")
+        expect(response.body).not_to include("Photos and videos show up here too")
         expect(response.body).to include(%(<turbo-cable-stream-source id="chat_stream" data-turbo-permanent="true"))
-        expect(response.body).to include(%(id="#{hunt.chat_list_id}"), "Hello from the floor", "Pizza at 7")
-        expect(response.body).not_to include("Before the show", "Oops")
+        expect(response.body).to include(%(id="#{hunt.chat_list_id}"), "Before the show", "Hello from the floor", "Pizza at 7")
+        expect(response.body).not_to include("Oops")
         expect(response.body).to include("Follow, vote and chat on your phone")
         expect(response.body).not_to include("Follow and vote on your phone")
       end
@@ -236,6 +237,26 @@ RSpec.describe "Presenter" do
 
         expect(response.body).to include(%(data-screen-chat-mode-value="announcements"), "Pizza at 7")
         expect(response.body).not_to include("Hello from the floor")
+      end
+
+      it "renders the chat column with the same number of queries however many media messages there are", :test_queue_adapter do
+        add_media = ->(pairs) do
+          pairs.times do
+            create(:message, :with_photo, hunt:)
+            video = create(:message, :with_video, hunt:)
+            video.playback.attach(io: Rails.root.join("spec/fixtures/video.mp4").open, filename: "playback.mp4", content_type: "video/mp4")
+          end
+        end
+        path = "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+        add_media.call(1)
+        get path
+        few = queries_for(path)
+
+        add_media.call(2)
+        many = queries_for(path)
+
+        expect(response.body.scan('data-testid="chat-media"').size).to eq(6)
+        expect(many).to eq(few)
       end
 
       it "keeps the most recent eight" do
@@ -381,6 +402,21 @@ RSpec.describe "Presenter" do
 
       expect(response).to have_http_status(:ok)
       expect(many).to eq(few)
+    end
+
+    it "shows a spotlighted chat photo over the big screen only while chat media is on" do
+      hunt.update!(presentation_slide: "submission:#{found(first_team, items.first).id}")
+      hunt.update!(spotlight_message: create(:message, :with_photo, hunt:, content: "Bonus: snow angel"))
+
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(response.body).not_to include('data-testid="spotlight"')
+
+      Flipper.enable(:chat_media)
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(response.body).to include('data-testid="spotlight"', "From the party chat", "Bonus: snow angel")
+
+      get "/scavenger_hunts/#{hunt.code}/presenter"
+      expect(response.body).not_to include('data-testid="spotlight"')
     end
   end
 

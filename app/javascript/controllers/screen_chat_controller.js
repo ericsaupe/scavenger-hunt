@@ -1,14 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-const LEAVE_TIMEOUT = 800
-
 export default class extends Controller {
   static targets = ["list"]
-  static values = { mode: String, ttl: Number, limit: Number, now: String }
-
-  initialize() {
-    this.timers = new Map()
-  }
+  static values = { mode: String, limit: Number }
 
   connect() {
     this.observer = new MutationObserver((mutations) => this.changed(mutations))
@@ -23,10 +17,6 @@ export default class extends Controller {
   disconnect() {
     this.observer.disconnect()
     document.removeEventListener("turbo:before-render", this.onBeforeRender)
-    for (const timer of this.timers.values()) {
-      clearTimeout(timer)
-    }
-    this.timers.clear()
   }
 
   modeValueChanged() {
@@ -39,13 +29,8 @@ export default class extends Controller {
     return Array.from(this.listTarget.querySelectorAll(":scope > [data-message-id]"))
   }
 
-  get serverNow() {
-    return Date.parse(this.nowValue) || Date.now()
-  }
-
   changed(mutations) {
     for (const mutation of mutations) {
-      mutation.removedNodes.forEach((node) => this.forget(node))
       for (const node of mutation.addedNodes) {
         if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute("data-message-id")) {
           this.admit(node)
@@ -59,7 +44,6 @@ export default class extends Controller {
     if (!fresh || fresh.dataset.screenChatModeValue === this.modeValue) {
       return
     }
-    this.nowValue = fresh.dataset.screenChatNowValue
     this.modeValue = fresh.dataset.screenChatModeValue
     for (const row of fresh.querySelectorAll(`#${this.listTarget.id} > [data-message-id]`)) {
       if (document.getElementById(row.id)) {
@@ -72,14 +56,10 @@ export default class extends Controller {
   }
 
   admit(message) {
-    const age = this.serverNow - Date.parse(message.querySelector("time")?.dateTime)
-    const remaining = this.ttlValue - Math.max(0, Number.isFinite(age) ? age : 0)
-    if (!this.welcome(message) || remaining <= 0) {
+    if (!this.welcome(message)) {
       message.remove()
       return
     }
-    this.forget(message)
-    this.timers.set(message, setTimeout(() => this.leave(message), remaining))
     this.trim()
   }
 
@@ -103,21 +83,5 @@ export default class extends Controller {
     for (const message of messages.slice(0, Math.max(0, messages.length - this.limitValue))) {
       message.remove()
     }
-  }
-
-  leave(message) {
-    this.forget(message)
-    message.classList.add("screen-chat-leave")
-    message.addEventListener("animationend", (event) => {
-      if (event.target === message) {
-        message.remove()
-      }
-    })
-    setTimeout(() => message.remove(), LEAVE_TIMEOUT)
-  }
-
-  forget(node) {
-    clearTimeout(this.timers.get(node))
-    this.timers.delete(node)
   }
 }

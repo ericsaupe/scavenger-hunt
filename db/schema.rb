@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_213456) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -222,8 +222,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.string "remote_holder_id"
     t.datetime "reopened_at"
     t.boolean "lead_notifications", default: false, null: false
+    t.bigint "spotlight_message_id"
     t.index ["code"], name: "index_hunts_on_code"
     t.index ["owner_id"], name: "index_hunts_on_owner_id"
+    t.index ["spotlight_message_id"], name: "index_hunts_on_spotlight_message_id"
   end
 
   create_table "items", force: :cascade do |t|
@@ -237,7 +239,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   create_table "messages", force: :cascade do |t|
     t.bigint "hunt_id", null: false
     t.string "user_id", null: false
-    t.string "content", null: false
+    t.string "content"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "sender_name", limit: 40
@@ -331,6 +333,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "hunts", "messages", column: "spotlight_message_id", on_delete: :nullify
   add_foreign_key "messages", "hunts"
   add_foreign_key "messages", "teams"
   add_foreign_key "push_subscriptions", "hunts"

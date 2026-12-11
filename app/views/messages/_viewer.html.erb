@@ -1,0 +1,21 @@
+<dialog class="m-0 h-dvh max-h-none w-dvw max-w-none bg-black p-0 text-white backdrop:bg-black open:flex open:flex-col" data-media-viewer-target="dialog" data-action="click->media-viewer#backdrop close->media-viewer#closed cancel->media-viewer#cancelled" data-testid="media-viewer" aria-label="Photo or video">
+  <div class="flex shrink-0 items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+    <img class="size-9 shrink-0 rounded-full bg-marigold object-cover" alt="" data-media-viewer-target="avatar">
+    <div class="min-w-0 grow leading-tight">
+      <p class="truncate text-base font-bold" data-media-viewer-target="sender"></p>
+      <p class="truncate text-sm font-medium text-white/65" data-media-viewer-target="meta"></p>
+    </div>
+    <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-white/[0.14] text-white" data-action="media-viewer#close" data-media-viewer-target="close" aria-label="Close" data-testid="media-viewer-close"><%= icon :x_mark, class: "size-6" %></button>
+  </div>
+  <div class="flex min-h-0 grow items-center justify-center" data-media-viewer-target="stage"></div>
+  <p class="shrink-0 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 text-lg leading-snug" data-media-viewer-target="caption" data-testid="media-viewer-caption" hidden></p>
+  <% if Flipper.enabled?(:chat_media) %>
+    <% spotlight_url = spotlight_hunt_presentation_path(hunt.code.upcase) %>
+    <div class="shrink-0 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3" data-media-viewer-target="spotlight" hidden>
+      <button type="button" class="btn h-13 min-h-13 w-full rounded-[14px] border-0 bg-flag text-base font-bold text-flag-content hover:bg-flag/90" data-action="media-viewer#spotlight" data-media-viewer-url-param="<%= spotlight_url %>" data-media-viewer-target="show" data-testid="spotlight-show"><%= icon :tv, class: "size-5" %>Show on big screen</button>
+      <button type="button" class="btn h-13 min-h-13 w-full rounded-[14px] border-0 bg-white/[0.14] text-base font-bold text-white hover:bg-white/20" data-action="media-viewer#clearSpotlight" data-media-viewer-url-param="<%= spotlight_url %>" data-media-viewer-target="clear" data-testid="spotlight-clear" hidden>Take it off the big screen</button>
+      <p class="mt-2 text-center text-xs text-white/60">You have the remote, so only you see this button.</p>
+      <p class="mt-1 text-center text-xs font-semibold text-flag" role="status" data-media-viewer-target="error" hidden>That didn't go through. Try again.</p>
+    </div>
+  <% end %>
+</dialog>

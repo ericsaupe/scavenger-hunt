@@ -23,6 +23,21 @@ RSpec.describe Hunt do
     expect(hunt.code).to eq("TEST")
   end
 
+  describe "#screen_chat_messages" do
+    let(:hunt) { create(:hunt) }
+
+    it "keeps old messages and returns only the newest eight, oldest first" do
+      old = create(:message, hunt:, content: "From the start", created_at: 45.minutes.ago)
+      create_list(:message, 7, hunt:)
+      expect(hunt.screen_chat_messages).to include(old)
+      expect(hunt.screen_chat_messages.size).to eq(8)
+
+      newest = create(:message, hunt:)
+      expect(hunt.screen_chat_messages).not_to include(old)
+      expect(hunt.screen_chat_messages.last).to eq(newest)
+    end
+  end
+
   describe "#results" do
     let(:hunt) { create(:hunt) }
 
@@ -467,5 +482,70 @@ RSpec.describe Hunt, "notifications", :test_queue_adapter do
 
       expect(hunt.leader).to eq([blues, 6])
     end
+  end
+end
+
+RSpec.describe Hunt, "chat spotlight" do
+  let(:hunt) { create(:hunt) }
+
+  it "spotlights a chat photo and clears it on the next slide" do
+    message = create(:message, :with_photo, hunt:)
+    hunt.spotlight!(message)
+    expect(hunt.reload.spotlight_message).to eq(message)
+    hunt.present!(hunt.presentation.next_key)
+    expect(hunt.reload.spotlight_message).to be_nil
+  end
+
+  it "pauses a slide video so it does not play under the spotlight" do
+    hunt.update!(presentation_playback: "playing")
+    hunt.spotlight!(create(:message, :with_photo, hunt:))
+    expect(hunt.reload).not_to be_playing
+  end
+
+  it "will not spotlight a text-only message" do
+    expect { hunt.spotlight!(create(:message, hunt:)) }.to raise_error(ArgumentError)
+  end
+
+  it "will not spotlight a message from another hunt" do
+    expect { hunt.spotlight!(create(:message, :with_photo)) }.to raise_error(ArgumentError)
+  end
+
+  it "will not spotlight a video that is still processing", :test_queue_adapter do
+    message = create(:message, :with_video, hunt:)
+    expect(message).to be_processing_video
+    expect { hunt.spotlight!(message) }.to raise_error(ArgumentError)
+    expect(hunt.reload.spotlight_message_id).to be_nil
+  end
+
+  it "clears the spotlight when the organizer removes that message" do
+    message = create(:message, :with_photo, hunt:)
+    hunt.spotlight!(message)
+    message.remove!
+    expect(hunt.reload.spotlight_message_id).to be_nil
+  end
+
+  it "leaves the spotlight alone when another message is removed" do
+    message = create(:message, :with_photo, hunt:)
+    hunt.spotlight!(message)
+    create(:message, hunt:).remove!
+    expect(hunt.reload.spotlight_message).to eq(message)
+  end
+
+  it "keeps the spotlight when the remote changes hands" do
+    message = create(:message, :with_photo, hunt:)
+    hunt.spotlight!(message)
+    hunt.hand_remote_to!("someone-else")
+    expect(hunt.reload.spotlight_message).to eq(message)
+  end
+
+  it "broadcasts only when clearing a spotlight that is up" do
+    allow(hunt).to receive(:broadcast_presentation_update)
+    hunt.clear_spotlight!
+    expect(hunt).not_to have_received(:broadcast_presentation_update)
+
+    hunt.spotlight!(create(:message, :with_photo, hunt:))
+    hunt.clear_spotlight!
+    expect(hunt.reload.spotlight_message_id).to be_nil
+    expect(hunt).to have_received(:broadcast_presentation_update).twice
   end
 end
