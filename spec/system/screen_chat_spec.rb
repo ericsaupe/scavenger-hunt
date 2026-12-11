@@ -237,18 +237,60 @@ RSpec.describe "Big screen chat" do
     expect(page).to have_text("Chat from your phone. Photos and videos show up here too.")
   end
 
+  def sidebar_layout
+    page.evaluate_script(<<~JS)
+      (() => {
+        const list = document.querySelector("[data-testid='screen-chat-list']").getBoundingClientRect()
+        const aside = document.querySelector("[data-testid='screen-chat']").getBoundingClientRect()
+        const footer = document.querySelector("[data-testid='screen-chat'] > p:last-child").getBoundingClientRect()
+        const rows = [...document.querySelectorAll("[data-testid='screen-chat-list'] > [data-message-id]")].map((row) => row.getBoundingClientRect())
+        const newest = rows[rows.length - 1]
+        const title = document.querySelector("[data-testid='screen-chat'] h2").getBoundingClientRect()
+        const hit = document.elementFromPoint(title.left + title.width / 2, title.top + title.height / 2)
+        const media = document.querySelector("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")?.getBoundingClientRect()
+        return {
+          listBottom: list.bottom, footerTop: footer.top, footerBottom: footer.bottom, asideBottom: aside.bottom,
+          asideRight: aside.right, viewport: innerHeight, rows: rows.length,
+          newestBottom: newest?.bottom, newestHeight: newest?.height, mediaHeight: media?.height,
+          maxRight: Math.max(...rows.map((row) => row.right)),
+          titleVisible: hit?.tagName === "H2",
+          docScrolls: document.documentElement.scrollHeight > innerHeight + 1
+        }
+      })()
+    JS
+  end
+
   it "keeps eight messages with tall media inside the screen" do
     Flipper.enable(:chat_media)
     hunt.update!(screen_chat: "all")
     emulate_viewport(1280, 720)
     8.times { |i| create(:message, :with_photo, hunt:, content: "pic #{i}") }
     visit big_screen_path
-    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img", minimum: 2)
-    sleep 0.6
-    box = page.evaluate_script("(() => { const r = document.querySelector('[data-testid=screen-chat-list]'); const b = r.getBoundingClientRect(); return {bottom: b.bottom, top: b.top, scrolls: r.scrollHeight > r.clientHeight + 1, docScrolls: document.documentElement.scrollHeight > innerHeight + 1}})()")
-    expect(box["bottom"]).to be <= 720
-    expect(box["top"]).to be >= 0
-    expect(box["docScrolls"]).to be(false)
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-message-id]", count: 8, visible: :all)
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img", count: 8, visible: :all)
+    eventually { sidebar_layout["mediaHeight"].to_f.round == 220 && page.evaluate_script("document.getAnimations().length") == 0 }
+
+    layout = sidebar_layout
+    expect(layout["newestBottom"]).to be <= layout["listBottom"] + 1
+    expect(layout["newestHeight"]).to be > 220
+    expect(layout["maxRight"]).to be <= layout["asideRight"]
+    expect(layout["listBottom"]).to be <= layout["footerTop"] + 1
+    expect(layout["footerBottom"]).to be <= layout["viewport"]
+    expect(layout["asideBottom"]).to be <= layout["viewport"]
+    expect(layout["docScrolls"]).to be(false)
+    expect(layout["titleVisible"]).to be(true)
+  end
+
+  it "renders a photo that arrives live at the sidebar size" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    visit big_screen_path
+    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+
+    create(:message, :with_photo, hunt:, content: "Live one")
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-message']", text: "Live one")
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")
+    eventually { (sidebar_layout["mediaHeight"].to_f - 220).abs <= 1 }
   end
 
   it "brings back eligible recent messages when the mode changes" do
