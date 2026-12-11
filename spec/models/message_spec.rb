@@ -110,6 +110,21 @@ RSpec.describe Message, :test_queue_adapter do
     expect(message.media?).to be(false)
   end
 
+  describe "#spotlightable?" do
+    it "is a photo or a playable video that is still up" do
+      expect(create(:message, :with_photo, hunt:)).to be_spotlightable
+      expect(create(:message, hunt:)).not_to be_spotlightable
+    end
+
+    it "is not a video whose conversion failed" do
+      message = create(:message, :with_video, hunt:)
+      message.media.blob.update!(metadata: message.media.blob.metadata.merge(playback_failed: true))
+
+      expect(message.reload).not_to be_processing_video
+      expect(message).not_to be_spotlightable
+    end
+  end
+
   describe "#remove!" do
     def playback_for(message)
       message.playback.attach(io: Rails.root.join("spec/fixtures/video.mp4").open, filename: "playback.mp4", content_type: "video/mp4")

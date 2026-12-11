@@ -292,6 +292,16 @@ RSpec.describe "Presentations" do
       expect(hunt.reload.spotlight_message_id).to be_nil
     end
 
+    it "rejects a video whose conversion failed", :test_queue_adapter do
+      video = create(:message, :with_video, hunt:)
+      video.media.blob.update!(metadata: video.media.blob.metadata.merge(playback_failed: true))
+
+      spotlight(video.id)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
     it "takes the spotlight down" do
       hunt.update!(spotlight_message: message)
 

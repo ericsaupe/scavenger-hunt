@@ -49,7 +49,11 @@ module PlayableMedia
   end
 
   def processing_video?
-    self.class.video_transcoding? && video? && !playback.attached? && !playable_attachment.blob.metadata[:playback_failed]
+    self.class.video_transcoding? && video? && !playback.attached? && !playback_failed?
+  end
+
+  def playback_failed?
+    video? && !playback.attached? && !!playable_attachment.blob.metadata[:playback_failed]
   end
 
   def large_variant_url

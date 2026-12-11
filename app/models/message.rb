@@ -41,7 +41,7 @@ class Message < ApplicationRecord
   end
 
   def spotlightable?
-    media? && !processing_video?
+    media? && !processing_video? && !playback_failed?
   end
 
   def media_refused(_message)
