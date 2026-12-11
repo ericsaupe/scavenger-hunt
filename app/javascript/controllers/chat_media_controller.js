@@ -104,7 +104,8 @@ export default class extends Controller {
       maxVideoBytes: this.maxVideoBytesValue,
       maxVideoSeconds: this.maxVideoSecondsValue,
       acceptedTypes: this.acceptedTypesValue,
-      acceptHint
+      acceptHint,
+      unusableImageMessage: "That image type can't be used. Try a JPEG, PNG or HEIC photo."
     })
     if (generation !== this.generation) return
     if (problem) {

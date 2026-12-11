@@ -119,6 +119,10 @@ module PlayableMedia
     TranscodeVideoJob.perform_later(self) if video? && self.class.video_transcoding?
   end
 
+  def unusable_image_message
+    "That image type can't be used. Take a photo instead"
+  end
+
   def media_within_limits
     playable_attachment.blob.identify if playable_attachment.blob && !playable_attachment.blob.identified?
     if video?
@@ -126,7 +130,7 @@ module PlayableMedia
     elsif !image?
       errors.add(media_attachment_name, "Only photos and videos can be uploaded")
     elsif !playable_attachment.variable?
-      errors.add(media_attachment_name, "That image type can't be used. Take a photo instead")
+      errors.add(media_attachment_name, unusable_image_message)
     end
   end
 end

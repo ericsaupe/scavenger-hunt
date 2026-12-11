@@ -72,6 +72,10 @@ class Message < ApplicationRecord
 
   private
 
+  def unusable_image_message
+    "That image type can't be used. Try a JPEG, PNG or HEIC photo."
+  end
+
   def content_or_media
     errors.add(:base, "Write a message or add a photo or video") if content.blank? && !media.attached?
   end

@@ -23,10 +23,10 @@ function accepted(type, acceptedTypes) {
   return types.length === 0 || types.includes(type)
 }
 
-export async function mediaProblem(file, { maxVideoBytes, maxVideoSeconds, acceptedTypes, acceptHint }) {
+export async function mediaProblem(file, { maxVideoBytes, maxVideoSeconds, acceptedTypes, acceptHint, unusableImageMessage = "That image type can't be used. Take a photo instead." }) {
   const type = mediaType(file, acceptHint)
   if (type.startsWith("image/") && type !== "image/unknown" && !accepted(type, acceptedTypes)) {
-    return "That image type can't be used. Take a photo instead."
+    return unusableImageMessage
   }
   if (type.startsWith("image/")) {
     return null
