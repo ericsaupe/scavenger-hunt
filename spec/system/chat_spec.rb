@@ -370,6 +370,34 @@ RSpec.describe "Party chat" do
       expect(page).to have_no_css("[data-testid='chat-remove']", visible: :visible)
     end
 
+    it "fits the organizer's placeholders in the field beside the megaphone and attach buttons on a phone" do
+      Flipper.enable(:chat_media)
+      emulate_viewport(390, 844)
+      visit "/scavenger_hunts/#{hunt.code}/presenter"
+      click_on "Take the remote"
+      expect(page).to have_css("[data-chat-box][data-chat-organizer]", visible: :all)
+      open_chat
+      set_name("Host")
+      expect(page).to have_css("[data-testid='chat-attach']")
+
+      fits = <<~JS
+        (() => {
+          const input = document.querySelector("[data-chat-target='input']")
+          const style = getComputedStyle(input)
+          const context = document.createElement("canvas").getContext("2d")
+          context.font = style.font
+          const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          return context.measureText(input.placeholder).width <= room
+        })()
+      JS
+      expect(page).to have_field("message_content", placeholder: "Message everyone")
+      expect(page.evaluate_script(fits)).to be(true)
+
+      find("[data-testid='chat-announcement-toggle']").click
+      expect(page).to have_field("message_content", placeholder: "Announce to all")
+      expect(page.evaluate_script(fits)).to be(true)
+    end
+
     it "lets the host announce from the remote without leaving it" do
       visit "/scavenger_hunts/#{hunt.code}/presenter"
       click_on "Take the remote"
@@ -605,7 +633,7 @@ RSpec.describe "Party chat" do
 
       it "sends a photo with a caption" do
         open_composer
-        expect(page).to have_field("message_content", placeholder: "Say something to everyone")
+        expect(page).to have_field("message_content", placeholder: "Message everyone")
         attach_photo
         expect(page).to have_field("message_content", placeholder: "Add a caption")
         expect(page).to have_button("Remove the photo")
@@ -615,7 +643,7 @@ RSpec.describe "Party chat" do
         expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
         expect(page).to have_css("[data-testid='chat-message'][data-own]", text: "Found the inflatable Grinch")
         expect(page).to have_no_css("[data-testid='chat-media-preview']")
-        expect(page).to have_field("message_content", with: "", placeholder: "Say something to everyone")
+        expect(page).to have_field("message_content", with: "", placeholder: "Message everyone")
         message = hunt.messages.sole
         expect(message.content).to eq("Found the inflatable Grinch")
         expect(message.media).to be_attached
@@ -636,7 +664,7 @@ RSpec.describe "Party chat" do
         click_on "Remove the photo"
 
         expect(page).to have_no_css("[data-testid='chat-media-preview']")
-        expect(page).to have_field("message_content", placeholder: "Say something to everyone")
+        expect(page).to have_field("message_content", placeholder: "Message everyone")
         fill_in "message_content", with: "Just words"
         click_on "Send"
         expect(page).to have_css("[data-testid='chat-message'][data-own]", text: "Just words")
@@ -762,7 +790,7 @@ RSpec.describe "Party chat" do
         attach_photo
         attach_media("avatar.svg")
 
-        expect(page).to have_css("#chat_notice_#{hunt.id}", text: "That image type can't be used.")
+        expect(page).to have_css("#chat_notice_#{hunt.id}", text: "That image type can't be used. Try a JPEG, PNG or HEIC photo.")
         expect(page).to have_no_css("[data-testid='chat-media-preview']")
         expect(find("#message_media", visible: :all).value).to eq("")
         expect(page).to have_button("Send", disabled: false)

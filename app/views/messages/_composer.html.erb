@@ -34,7 +34,7 @@
       <% if media %>
         <button type="button" class="btn btn-circle size-11 shrink-0 border-0 bg-base-200 text-ink-soft" aria-label="Add a photo or video" title="Add a photo or video" data-action="chat-media#pick" data-testid="chat-attach"><%= icon :photo, class: "size-5" %></button>
       <% end %>
-      <%= f.text_field :content, maxlength: Message::MAX_CONTENT_LENGTH, required: true, autocomplete: "off", enterkeyhint: "send", placeholder: "Say something to everyone", "aria-label": "Message", class: "input grow", data: {chat_target: "input", chat_media_target: "caption", action: "input->chat#count"} %>
+      <%= f.text_field :content, maxlength: Message::MAX_CONTENT_LENGTH, required: true, autocomplete: "off", enterkeyhint: "send", placeholder: "Message everyone", "aria-label": "Message", class: "input grow", data: {chat_target: "input", chat_media_target: "caption", action: "input->chat#count"} %>
       <%= f.button class: "btn btn-circle btn-primary", title: "Send", "aria-label": "Send", data: {chat_media_target: "send"} do %>
         <%= icon :send, class: "size-5" %>
       <% end %>

@@ -402,9 +402,9 @@ export default class extends Controller {
     if (this.inputTarget.form?.hasAttribute("data-media-attached")) {
       this.inputTarget.placeholder = "Add a caption"
     } else if (this.hasAnnouncementToggleTarget && this.announcementToggleTarget.getAttribute("aria-pressed") === "true") {
-      this.inputTarget.placeholder = "Announce something to everyone"
+      this.inputTarget.placeholder = "Announce to all"
     } else {
-      this.inputTarget.placeholder = "Say something to everyone"
+      this.inputTarget.placeholder = "Message everyone"
     }
   }
 
