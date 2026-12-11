@@ -477,6 +477,28 @@ RSpec.describe "Presenter" do
       using_session(:big_screen) { expect(page).to have_no_css("[data-testid='spotlight']") }
     end
 
+    it "keeps a long caption to three lines on a 1080p big screen" do
+      caption = ("Snow angel on the hill " * 13).first(Message::MAX_CONTENT_LENGTH)
+      hunt.spotlight!(create(:message, :with_photo, hunt:, content: caption))
+      emulate_viewport(1920, 1080)
+
+      visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(page).to have_css("[data-testid='spotlight'] img")
+
+      layout = page.evaluate_script(<<~JS)
+        (() => {
+          const caption = document.querySelector("[data-testid='spotlight-caption']")
+          return {
+            height: caption.getBoundingClientRect().height,
+            lineHeight: parseFloat(getComputedStyle(caption).lineHeight),
+            blockTop: caption.parentElement.getBoundingClientRect().top
+          }
+        })()
+      JS
+      expect(layout["height"]).to be <= 3 * layout["lineHeight"] + 1
+      expect(layout["blockTop"]).to be >= 0
+    end
+
     it "shows a new remote holder what is on the big screen" do
       hunt.spotlight!(create(:message, :with_photo, hunt:, sender_name: "Ada", team:))
 
