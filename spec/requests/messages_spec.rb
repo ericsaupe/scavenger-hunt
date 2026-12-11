@@ -54,6 +54,40 @@ RSpec.describe "Messages" do
       end
     end
 
+    it "shows the composer error for a signed id that does not resolve" do
+      Flipper.enable(:chat_media)
+      post "/scavenger_hunts/#{hunt.code}/messages", params: {message: {content: "", media: "garbage"}}, headers: turbo
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Your photo couldn't be uploaded. Try again.")
+      expect(hunt.messages.count).to eq(0)
+    end
+
+    context "with chat_media on and a blob that cannot be used" do
+      before { Flipper.enable(:chat_media) }
+
+      it "refuses a blob already attached to another record" do
+        submission = create(:team, hunt:).submissions.first
+        submission.photo.attach(io: Rails.root.join("spec/fixtures/test.jpg").open, filename: "test.jpg")
+
+        send_media(submission.photo.blob)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(hunt.messages.count).to eq(0)
+        expect(submission.reload.photo).to be_attached
+      end
+
+      it "refuses a blob uploaded over an hour ago" do
+        blob = upload("test.jpg")
+        blob.update!(created_at: 2.hours.ago)
+
+        send_media(blob)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(hunt.messages.count).to eq(0)
+      end
+    end
+
     it "ignores media when chat_media is off" do
       send_media(upload("test.jpg"), content: "hi")
 

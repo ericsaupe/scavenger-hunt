@@ -27,7 +27,13 @@ class MessagesController < ApplicationController
       organizer:,
       announcement:
     )
-    message.media = params[:message][:media] if Flipper.enabled?(:chat_media) && params[:message][:media].present?
+    media_id = params[:message][:media]
+    if Flipper.enabled?(:chat_media) && media_id.is_a?(String) && media_id.present?
+      blob = ActiveStorage::Blob.find_signed(media_id)
+      return composer_error("Your photo couldn't be uploaded. Try again.") unless fresh_unattached?(blob)
+
+      message.media = blob
+    end
     return composer_error(message.errors.full_messages.to_sentence) unless message.valid?
     return composer_error("One message a second, please.", status: :too_many_requests) unless ChatThrottle.allow?(@hunt, cookies[:user_id])
 
@@ -47,6 +53,10 @@ class MessagesController < ApplicationController
   end
 
   private
+
+  def fresh_unattached?(blob)
+    blob.present? && blob.attachments.none? && blob.created_at > 1.hour.ago
+  end
 
   def set_hunt
     @hunt = Hunt.find_by!(code: params[:hunt_code].upcase)
