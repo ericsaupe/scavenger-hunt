@@ -3,6 +3,17 @@
 module PresentationHelper
   CONFETTI_COLORS = %w[#ffb703 #d7263d #2452e0 #ffffff #1f9d55].freeze
 
+  def spotlight_caption_classes(caption)
+    size = if caption.length <= 40
+      "text-[56px]"
+    elsif caption.length <= 100
+      "text-[40px]"
+    else
+      "text-[30px]"
+    end
+    "display mt-3 line-clamp-4 #{size} font-extrabold leading-[1.2] wrap-anywhere"
+  end
+
   def print_tilt(submission)
     (((submission.id * 7919) % 31) / 10.0 - 1.5).round(1)
   end

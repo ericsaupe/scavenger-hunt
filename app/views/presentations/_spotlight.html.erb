@@ -11,7 +11,7 @@
   <div class="absolute bottom-10 left-10 w-[440px] max-w-[calc(100%-5rem)]">
     <p class="flex items-center gap-2 text-base font-extrabold uppercase tracking-wide text-flag"><%= icon :chat_bubble, class: "size-5" %>From the party chat</p>
     <% if message.content.present? %>
-      <p class="display mt-3 line-clamp-3 text-[56px] font-extrabold leading-[1.05] wrap-anywhere" data-testid="spotlight-caption"><%= message.content %></p>
+      <p class="<%= spotlight_caption_classes(message.content) %>" data-testid="spotlight-caption"><%= message.content %></p>
     <% end %>
     <div class="mt-5 flex items-center gap-3">
       <%= sender_avatar(message, size: 52) %>

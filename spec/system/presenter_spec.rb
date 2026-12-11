@@ -477,7 +477,23 @@ RSpec.describe "Presenter" do
       using_session(:big_screen) { expect(page).to have_no_css("[data-testid='spotlight']") }
     end
 
-    it "keeps a long caption to three lines on a 1080p big screen" do
+    it "shows a 51-character caption in full on a 1080p big screen" do
+      hunt.spotlight!(create(:message, :with_photo, hunt:, content: "Snow angel for the bonus round! Sidewalk edition ❄️"))
+      emulate_viewport(1920, 1080)
+
+      visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(page).to have_css("[data-testid='spotlight'] img")
+
+      fit = page.evaluate_script(<<~JS)
+        (() => {
+          const caption = document.querySelector("[data-testid='spotlight-caption']")
+          return {scroll: caption.scrollHeight, client: caption.clientHeight}
+        })()
+      JS
+      expect(fit["scroll"]).to be <= fit["client"]
+    end
+
+    it "keeps a long caption to four lines on a 1080p big screen" do
       caption = ("Snow angel on the hill " * 13).first(Message::MAX_CONTENT_LENGTH)
       hunt.spotlight!(create(:message, :with_photo, hunt:, content: caption))
       emulate_viewport(1920, 1080)
@@ -495,7 +511,7 @@ RSpec.describe "Presenter" do
           }
         })()
       JS
-      expect(layout["height"]).to be <= 3 * layout["lineHeight"] + 1
+      expect(layout["height"]).to be <= 4 * layout["lineHeight"] + 1
       expect(layout["blockTop"]).to be >= 0
     end
 
