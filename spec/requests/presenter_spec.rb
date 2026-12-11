@@ -383,6 +383,21 @@ RSpec.describe "Presenter" do
       expect(response).to have_http_status(:ok)
       expect(many).to eq(few)
     end
+
+    it "shows a spotlighted chat photo over the big screen only while chat media is on" do
+      hunt.update!(presentation_slide: "submission:#{found(first_team, items.first).id}")
+      hunt.update!(spotlight_message: create(:message, :with_photo, hunt:, content: "Bonus: snow angel"))
+
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(response.body).not_to include('data-testid="spotlight"')
+
+      Flipper.enable(:chat_media)
+      get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+      expect(response.body).to include('data-testid="spotlight"', "From the party chat", "Bonus: snow angel")
+
+      get "/scavenger_hunts/#{hunt.code}/presenter"
+      expect(response.body).not_to include('data-testid="spotlight"')
+    end
   end
 
   describe "POST /presentation/claim" do

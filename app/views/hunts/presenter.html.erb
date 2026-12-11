@@ -83,4 +83,7 @@
   <% end %>
 
   <%= render partial: "presentations/screen_chat", locals: {hunt: @hunt} if @screen_chat %>
+  <% if @big_screen && (spotlight = spotlight_on_screen(@hunt)) %>
+    <%= render partial: "presentations/spotlight", locals: {hunt: @hunt, message: spotlight} %>
+  <% end %>
 <% end %>

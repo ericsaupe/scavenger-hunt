@@ -35,6 +35,8 @@ export default class extends Controller {
     this.element.addEventListener("chat-media:change", this.onMediaChange)
     this.onMediaSettle = () => this.reloadHeld()
     this.element.addEventListener("chat-media:settle", this.onMediaSettle)
+    this.onSpotlighted = () => this.close()
+    this.element.addEventListener("media-viewer:spotlighted", this.onSpotlighted)
     this.onVisit = () => {
       this.visitStartedAt = Date.now()
     }
@@ -66,6 +68,7 @@ export default class extends Controller {
     this.frameTarget.removeEventListener("turbo:before-frame-render", this.onBeforeFrameRender)
     this.element.removeEventListener("chat-media:change", this.onMediaChange)
     this.element.removeEventListener("chat-media:settle", this.onMediaSettle)
+    this.element.removeEventListener("media-viewer:spotlighted", this.onSpotlighted)
     document.removeEventListener("turbo:visit", this.onVisit)
     document.removeEventListener("turbo:load", this.onLoad)
     this.unfollowViewport()

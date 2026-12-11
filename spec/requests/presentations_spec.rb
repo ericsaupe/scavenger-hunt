@@ -238,7 +238,110 @@ RSpec.describe "Presentations" do
     end
   end
 
+  describe "/presentation/spotlight" do
+    let(:message) { create(:message, :with_photo, hunt:, content: "Bonus: snow angel") }
+
+    def spotlight(id)
+      patch "/scavenger_hunts/#{hunt.code}/presentation/spotlight", params: {message_id: id}, as: :json
+    end
+
+    def clear_spotlight
+      delete "/scavenger_hunts/#{hunt.code}/presentation/spotlight", as: :json
+    end
+
+    it "puts a chat photo on the big screen for the remote holder" do
+      spotlight(message.id)
+
+      expect(response).to have_http_status(:no_content)
+      expect(hunt.reload.spotlight_message).to eq(message)
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_to).with("hunt_presenter_#{hunt.id}").once
+    end
+
+    it "refuses anyone without the remote" do
+      cookies[:user_id] = "viewer"
+
+      spotlight(message.id)
+
+      expect(response).to have_http_status(:forbidden)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+      expect(Turbo::StreamsChannel).not_to have_received(:broadcast_refresh_to)
+    end
+
+    it "rejects a message without a photo or video" do
+      spotlight(create(:message, hunt:).id)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
+    it "rejects a message from another hunt or one that does not exist" do
+      spotlight(create(:message, :with_photo).id)
+      expect(response).to have_http_status(:unprocessable_content)
+
+      spotlight(0)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
+    it "rejects a video that is still processing", :test_queue_adapter do
+      video = create(:message, :with_video, hunt:)
+
+      spotlight(video.id)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
+    it "takes the spotlight down" do
+      hunt.update!(spotlight_message: message)
+
+      clear_spotlight
+
+      expect(response).to have_http_status(:no_content)
+      expect(hunt.reload.spotlight_message_id).to be_nil
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_to).with("hunt_presenter_#{hunt.id}").once
+    end
+
+    it "refuses to take it down for anyone without the remote" do
+      hunt.update!(spotlight_message: message)
+      cookies[:user_id] = "viewer"
+
+      clear_spotlight
+
+      expect(response).to have_http_status(:forbidden)
+      expect(hunt.reload.spotlight_message).to eq(message)
+    end
+  end
+
   describe "GET /presenter/remote" do
+    it "shows the spotlight bar while a chat photo is on the big screen" do
+      Flipper.enable(:chat)
+      Flipper.enable(:chat_media)
+      sender = create(:team, hunt:, name: "Snow Owls")
+      hunt.update!(spotlight_message: create(:message, :with_photo, hunt:, team: sender, sender_name: "Ada"))
+
+      get "/scavenger_hunts/#{hunt.code}/presenter/remote"
+
+      expect(response.body).to include('data-testid="spotlight-bar"', "On the big screen", "Ada&#39;s photo, Snow Owls", "Take it down", "Next or Previous also takes the photo down.")
+    end
+
+    it "says Organizer for a spotlighted organizer video" do
+      Flipper.enable(:chat)
+      Flipper.enable(:chat_media)
+      video = create(:message, :with_video, hunt:, organizer: true, sender_name: "Host")
+      hunt.update!(spotlight_message: video)
+
+      get "/scavenger_hunts/#{hunt.code}/presenter/remote"
+
+      expect(response.body).to include("Host&#39;s video, Organizer", "Next or Previous also takes the video down.")
+    end
+
+    it "shows no spotlight bar when nothing is on the big screen" do
+      get "/scavenger_hunts/#{hunt.code}/presenter/remote"
+
+      expect(response.body).not_to include('data-testid="spotlight-bar"', "also takes the")
+    end
+
     it "sends anyone without the remote to the presentation" do
       cookies[:user_id] = "viewer"
 

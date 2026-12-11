@@ -15,6 +15,24 @@
     <% end %>
   </div>
 
+  <% spotlight = spotlight_on_screen(@hunt) %>
+  <% if spotlight %>
+    <div class="flex items-center gap-3 rounded-2xl bg-flag p-3 text-flag-content" data-testid="spotlight-bar">
+      <div class="grid h-16 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#1b1f24]">
+        <% if (thumbnail = spotlight_thumbnail_url(spotlight)) %>
+          <%= image_tag thumbnail, class: "size-full object-cover", alt: "" %>
+        <% else %>
+          <%= icon :video, class: "size-5 text-white/70" %>
+        <% end %>
+      </div>
+      <div class="min-w-0 grow leading-tight">
+        <p class="text-xs font-extrabold uppercase tracking-wide opacity-70">On the big screen</p>
+        <p class="mt-0.5 line-clamp-2 font-bold wrap-anywhere"><%= spotlight_line(spotlight) %></p>
+      </div>
+      <button type="button" class="btn h-11 min-h-11 shrink-0 rounded-xl border-0 bg-[#1b1f24] px-4 text-white hover:bg-[#1b1f24]/90" data-action="remote#clearSpotlight" data-remote-target="button">Take it down</button>
+    </div>
+  <% end %>
+
   <div class="flex items-center gap-4">
     <figure class="polaroid w-24 shrink-0" style="--tilt: -2deg">
       <div class="grid aspect-square place-items-center overflow-hidden bg-black">
@@ -63,6 +81,10 @@
       <%= icon :chevron_right, class: "size-5" %>
     </button>
   </div>
+
+  <% if spotlight %>
+    <p class="-mt-3 text-center text-sm text-white/60" data-testid="spotlight-hint">Next or Previous also takes the <%= spotlight_noun(spotlight) %> down.</p>
+  <% end %>
 
   <% if @slide.is_a?(Presentation::Bonus) %>
     <%= render partial: "presentations/bonus_panel", locals: {slide: @slide, hunt: @hunt} %>

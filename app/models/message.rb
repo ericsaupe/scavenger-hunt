@@ -27,6 +27,7 @@ class Message < ApplicationRecord
   def remove!
     self.deleted_at = Time.current
     save!(validate: false)
+    hunt.clear_spotlight! if hunt.reload.spotlight_message_id == id
   end
 
   def removed?
@@ -35,6 +36,10 @@ class Message < ApplicationRecord
 
   def media?
     media.attached? && !removed?
+  end
+
+  def spotlightable?
+    media? && !processing_video?
   end
 
   def media_refused(_message)

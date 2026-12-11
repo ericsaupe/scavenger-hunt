@@ -1,7 +1,10 @@
 <% position = local_assigns.fetch(:position, "fixed right-4 bottom-4") %>
+<% if Flipper.enabled?(:chat_media) %>
+  <%= tag.div id: "media_spotlight_state", hidden: true, data: spotlight_state_data(hunt) %>
+<% end %>
 <%= tag.div id: "party_chat_#{hunt.id}", class: "contents", data: {turbo_permanent: true, controller: "chat media-viewer", chat_hunt_id_value: hunt.id, chat_viewer_value: hunt.viewer_token(cookies[:user_id]), chat_url_value: hunt_messages_path(hunt.code), chat_max_value: Message::MAX_CONTENT_LENGTH} do %>
   <%= turbo_stream_from hunt.chat_stream, class: "hidden" %>
-  <%= render partial: "messages/viewer" %>
+  <%= render partial: "messages/viewer", locals: {hunt:} %>
 
   <button type="button" class="z-40 inline-flex shrink-0 items-center gap-2 rounded-full bg-neutral py-2.5 pl-3.5 pr-4 text-sm font-bold text-neutral-content shadow-lg ring-1 ring-base-content/10 transition active:scale-95 <%= position %>" data-action="chat#show" data-chat-target="pill" data-testid="chat-pill" aria-haspopup="dialog" aria-controls="party_chat_sheet_<%= hunt.id %>">
     <%= icon :chat_bubble, class: "size-5 text-marigold" %>

@@ -366,4 +366,140 @@ RSpec.describe "Presenter" do
     expect(page).to have_css("[data-testid='progress']", text: "Video 2 of 6")
     expect(page).to have_css("[data-testid='live-pill']", text: "Live")
   end
+
+  describe "chat spotlight" do
+    before do
+      Flipper.enable(:chat)
+      Flipper.enable(:chat_media)
+      hunt.update!(presentation_slide: "submission:#{@photo.id}")
+    end
+
+    def watch_the_big_screen
+      using_session(:big_screen) do
+        visit "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+        expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all)
+      end
+    end
+
+    def take_the_remote
+      visit "/scavenger_hunts/#{hunt.code}/presenter"
+      click_on "Take the remote"
+      expect(page).to have_current_path("/scavenger_hunts/#{hunt.code}/presenter/remote")
+      expect(page).to have_css("#presenter_stream[connected]", visible: :all)
+    end
+
+    def open_chat
+      expect(page).to have_css("#party_chat_#{hunt.id} turbo-cable-stream-source[connected]", visible: :all)
+      find("[data-testid='chat-pill']").click
+      expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+    end
+
+    it "puts a chat photo full screen on the big screen from the remote" do
+      create(:message, :with_photo, hunt:, content: "Bonus: snow angel")
+      watch_the_big_screen
+      take_the_remote
+      expect(page).to have_no_css("[data-testid='spotlight-bar']")
+
+      open_chat
+      find("[data-testid='chat-media']").click
+      expect(page).to have_text("You have the remote, so only you see this button.")
+      click_on "Show on big screen"
+
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+      expect(page).to have_no_css("[data-testid='chat-sheet'].modal-open")
+      expect(page).to have_css("[data-testid='spotlight-bar']", text: /on the big screen/i)
+      expect(page).to have_text("Next or Previous also takes the photo down.")
+      using_session(:big_screen) do
+        expect(page).to have_css("[data-testid='spotlight'] img")
+        expect(page).to have_css("[data-testid='spotlight']", text: "Bonus: snow angel")
+        expect(page).to have_css("[data-testid='spotlight']", text: /from the party chat/i)
+      end
+
+      click_on "Take it down"
+      expect(page).to have_no_css("[data-testid='spotlight-bar']")
+      using_session(:big_screen) { expect(page).to have_no_css("[data-testid='spotlight']") }
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
+    it "offers to take it off the big screen from the same viewer once it is up" do
+      create(:message, :with_photo, hunt:)
+      take_the_remote
+      open_chat
+      find("[data-testid='chat-media']").click
+      click_on "Show on big screen"
+      expect(page).to have_css("[data-testid='spotlight-bar']")
+
+      open_chat
+      find("[data-testid='chat-media']").click
+      expect(page).to have_button("Take it off the big screen")
+      expect(page).to have_no_button("Show on big screen")
+      click_on "Take it off the big screen"
+
+      expect(page).to have_no_css("[data-testid='spotlight-bar']")
+      expect(hunt.reload.spotlight_message_id).to be_nil
+    end
+
+    it "takes the photo down when the remote moves to the next slide" do
+      hunt.spotlight!(create(:message, :with_photo, hunt:))
+      watch_the_big_screen
+      using_session(:big_screen) { expect(page).to have_css("[data-testid='spotlight'] img") }
+      take_the_remote
+
+      click_on "Next"
+
+      expect(page).to have_no_css("[data-testid='spotlight-bar']")
+      using_session(:big_screen) { expect(page).to have_no_css("[data-testid='spotlight']") }
+    end
+
+    it "plays a spotlighted video on a loop, muted while the show is muted" do
+      video = create(:message, :with_video, hunt:)
+      TranscodeVideoJob.perform_now(video)
+      hunt.update!(presentation_muted: true)
+      hunt.spotlight!(video.reload)
+
+      watch_the_big_screen
+      using_session(:big_screen) do
+        expect(page).to have_css("[data-testid='spotlight'] video[loop][playsinline]")
+        expect(page).to have_css("[data-testid='spotlight'] [data-playback-state-value='playing']")
+        expect(page.evaluate_script("document.querySelector('[data-testid=spotlight] video').muted")).to be(true)
+        expect(page).to have_no_button("Tap to enable sound")
+      end
+    end
+
+    it "drops the spotlight when the organizer removes the message" do
+      message = create(:message, :with_photo, hunt:)
+      hunt.spotlight!(message)
+      watch_the_big_screen
+      using_session(:big_screen) { expect(page).to have_css("[data-testid='spotlight'] img") }
+
+      message.remove!
+
+      using_session(:big_screen) { expect(page).to have_no_css("[data-testid='spotlight']") }
+    end
+
+    it "shows a new remote holder what is on the big screen" do
+      hunt.spotlight!(create(:message, :with_photo, hunt:, sender_name: "Ada", team:))
+
+      take_the_remote
+
+      expect(page).to have_css("[data-testid='spotlight-bar']", text: "Ada's photo, #{team.name}")
+      expect(page).to have_button("Take it down")
+    end
+
+    it "shows the button only to whoever holds the remote, following the remote as it moves" do
+      create(:message, :with_photo, hunt:)
+      visit "/scavenger_hunts/#{hunt.code}/presenter"
+      expect(page).to have_css("#presenter_stream[connected]", visible: :all)
+      open_chat
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] img")
+      expect(page).to have_no_button("Show on big screen")
+      expect(page).to have_no_text("only you see this button")
+
+      hunt.reload.hand_remote_to!(viewer_id)
+      expect(page).to have_button("Show on big screen")
+      find("[data-testid='media-viewer-close']").click
+      expect(page).to have_no_css("[data-testid='media-viewer'][open]")
+    end
+  end
 end

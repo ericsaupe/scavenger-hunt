@@ -22,6 +22,7 @@ class Hunt < ApplicationRecord
   has_many :score_adjustments, through: :teams
   has_many :push_subscriptions, dependent: :destroy
   belongs_to :victory_item, class_name: "Item", optional: true
+  belongs_to :spotlight_message, class_name: "Message", optional: true
 
   has_one_attached :archive
 
@@ -266,9 +267,23 @@ class Hunt < ApplicationRecord
   end
 
   def present!(slide_key)
-    update!(presentation_slide: slide_key, presentation_playback: "paused", playback_started_at: nil)
+    update!(presentation_slide: slide_key, presentation_playback: "paused", playback_started_at: nil, spotlight_message_id: nil)
     broadcast_presentation_update
     announce_show!
+  end
+
+  def spotlight!(message)
+    raise ArgumentError, "only a photo or video from this hunt's chat can go on the big screen" unless message.hunt_id == id && message.spotlightable?
+
+    update!(spotlight_message: message, presentation_playback: "paused")
+    broadcast_presentation_update
+  end
+
+  def clear_spotlight!
+    return if spotlight_message_id.nil?
+
+    update!(spotlight_message: nil)
+    broadcast_presentation_update
   end
 
   def reveal_results!
