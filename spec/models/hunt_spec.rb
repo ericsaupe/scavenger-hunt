@@ -23,6 +23,21 @@ RSpec.describe Hunt do
     expect(hunt.code).to eq("TEST")
   end
 
+  describe "#screen_chat_messages" do
+    let(:hunt) { create(:hunt) }
+
+    it "keeps old messages and returns only the newest eight, oldest first" do
+      old = create(:message, hunt:, content: "From the start", created_at: 45.minutes.ago)
+      create_list(:message, 7, hunt:)
+      expect(hunt.screen_chat_messages).to include(old)
+      expect(hunt.screen_chat_messages.size).to eq(8)
+
+      newest = create(:message, hunt:)
+      expect(hunt.screen_chat_messages).not_to include(old)
+      expect(hunt.screen_chat_messages.last).to eq(newest)
+    end
+  end
+
   describe "#results" do
     let(:hunt) { create(:hunt) }
 

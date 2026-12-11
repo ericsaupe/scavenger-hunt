@@ -12,7 +12,6 @@ class Hunt < ApplicationRecord
   STARTING_SOON_LEAD = 5.minutes
   LEAD_CHANGE_INTERVAL = 5.minutes
   PLAYBACK_COMMANDS = %w[play pause replay mute unmute].freeze
-  SCREEN_CHAT_TTL = 60.seconds
   SCREEN_CHAT_LIMIT = 8
 
   has_many :categories, dependent: :destroy
@@ -253,7 +252,7 @@ class Hunt < ApplicationRecord
   end
 
   def screen_chat_messages
-    scope = messages.visible.includes(:team).where(created_at: SCREEN_CHAT_TTL.ago..)
+    scope = messages.visible.includes(:team)
     scope = scope.announcements if screen_chat_announcements?
     scope.order(id: :desc).limit(SCREEN_CHAT_LIMIT).to_a.reverse
   end

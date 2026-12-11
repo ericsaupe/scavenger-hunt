@@ -73,7 +73,7 @@ RSpec.describe "Big screen chat" do
     using_session(:big_screen) do
       expect(page).to have_css("[data-testid='screen-chat']")
       expect(page).to have_css("[data-testid='screen-chat-summary']", text: "0 people, 1 team")
-      expect(page).to have_text("Chat from your phone. Messages show here for a minute.")
+      expect(page).to have_text("Chat from your phone.")
       expect(page).to have_css("[data-testid='join-line']", text: "Follow, vote and chat on your phone")
       expect(page).to have_css("img#submission_#{@photo.id}_photo")
       expect(width_of("[data-testid='screen-chat']")).to eq(460)
@@ -197,7 +197,7 @@ RSpec.describe "Big screen chat" do
     end
   end
 
-  it "keeps eight messages, drops each after its minute and loses removed ones at once" do
+  it "keeps eight messages and loses removed ones at once" do
     hunt.update!(screen_chat: "all", remote_holder_id: "host")
     create_list(:message, 9, hunt:, content: "Warm-up")
     earliest = hunt.messages.order(:id).first
@@ -206,19 +206,49 @@ RSpec.describe "Big screen chat" do
     expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 8)
     expect(page).not_to have_css("##{ActionView::RecordIdentifier.dom_id(earliest)}")
 
-    page.execute_script("document.querySelector('[data-testid=screen-chat]').dataset.screenChatTtlValue = '1500'")
-    create(:message, hunt:, content: "Blink and you miss it")
-    expect(page).to have_css("[data-testid='chat-message']", text: "Blink and you miss it")
-    expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 8)
-    expect(page).to have_no_css("[data-testid='chat-message']", text: "Blink and you miss it", wait: 5)
-    expect(page).to have_css("[data-testid='screen-chat'] [data-testid='chat-message']", count: 7)
-
-    page.execute_script("document.querySelector('[data-testid=screen-chat]').dataset.screenChatTtlValue = '60000'")
     regretted = create(:message, hunt:, content: "Take that back")
     expect(page).to have_css("[data-testid='chat-message']", text: "Take that back")
     regretted.remove!
     expect(page).to have_no_css("[data-testid='chat-message']", text: "Take that back")
     expect(page).not_to have_text("Message removed")
+  end
+
+  it "keeps an old message on the big screen" do
+    hunt.update!(screen_chat: "all")
+    create(:message, hunt:, content: "From the start", created_at: 45.minutes.ago)
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list']", text: "From the start")
+  end
+
+  it "shows only the newest eight" do
+    hunt.update!(screen_chat: "all")
+    9.times { |i| create(:message, hunt:, content: "m#{i}") }
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list']", text: "m8")
+    expect(page).to have_no_css("[data-testid='screen-chat-list']", text: "m0")
+  end
+
+  it "shows a chat photo in the sidebar and mentions media in the footer" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    create(:message, :with_photo, hunt:, content: nil)
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img")
+    expect(page).to have_text("Chat from your phone. Photos and videos show up here too.")
+  end
+
+  it "keeps eight messages with tall media inside the screen" do
+    Flipper.enable(:chat_media)
+    hunt.update!(screen_chat: "all")
+    emulate_viewport(1280, 720)
+    8.times { |i| create(:message, :with_photo, hunt:, content: "pic #{i}") }
+    visit big_screen_path
+    expect(page).to have_css("[data-testid='screen-chat-list'] [data-testid='chat-media'] img", minimum: 2)
+    sleep 0.6
+    box = page.evaluate_script("(() => { const r = document.querySelector('[data-testid=screen-chat-list]'); const b = r.getBoundingClientRect(); return {bottom: b.bottom, top: b.top, scrolls: r.scrollHeight > r.clientHeight + 1, docScrolls: document.documentElement.scrollHeight > innerHeight + 1}})()")
+    expect(box["bottom"]).to be <= 720
+    expect(box["top"]).to be >= 0
+    expect(box["docScrolls"]).to be(false)
   end
 
   it "brings back eligible recent messages when the mode changes" do

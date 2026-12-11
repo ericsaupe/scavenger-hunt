@@ -218,13 +218,14 @@ RSpec.describe "Presenter" do
         hunt.update!(presentation_slide: "submission:#{first.id}", screen_chat: "all")
       end
 
-      it "shows recent messages beside the photo and subscribes to the chat" do
+      it "shows the chat beside the photo and subscribes to the chat" do
         get "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
 
-        expect(response.body).to include(%(data-testid="screen-chat"), "Party chat", "3 people, 1 team", "Chat from your phone. Messages show here for a minute.")
+        expect(response.body).to include(%(data-testid="screen-chat"), "Party chat", "3 people, 1 team", "Chat from your phone.")
+        expect(response.body).not_to include("Photos and videos show up here too")
         expect(response.body).to include(%(<turbo-cable-stream-source id="chat_stream" data-turbo-permanent="true"))
-        expect(response.body).to include(%(id="#{hunt.chat_list_id}"), "Hello from the floor", "Pizza at 7")
-        expect(response.body).not_to include("Before the show", "Oops")
+        expect(response.body).to include(%(id="#{hunt.chat_list_id}"), "Before the show", "Hello from the floor", "Pizza at 7")
+        expect(response.body).not_to include("Oops")
         expect(response.body).to include("Follow, vote and chat on your phone")
         expect(response.body).not_to include("Follow and vote on your phone")
       end

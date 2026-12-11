@@ -281,9 +281,6 @@
     0% { opacity: 0; transform: translateY(14px); }
     100% { opacity: 1; transform: translateY(0); }
   }
-  @keyframes screen-chat-out {
-    to { opacity: 0; transform: translateY(-10px); }
-  }
   @keyframes float-up {
     0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
     12% { transform: translate(0, -6vh) scale(1.15); opacity: 1; }
@@ -573,8 +570,15 @@
 .screen-chat .message:nth-child(1):not(:last-child) { opacity: 0.45; }
 .screen-chat .message:nth-child(2):not(:last-child) { opacity: 0.7; }
 .screen-chat .message:nth-child(3):not(:last-child) { opacity: 0.85; }
-.screen-chat .message.screen-chat-leave {
-  animation: screen-chat-out 400ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+.screen-chat .message {
+  flex-shrink: 0;
+}
+.screen-chat .message-bubble button {
+  pointer-events: none;
+}
+.screen-chat .message-bubble button img {
+  height: 220px;
+  max-height: 220px;
 }
 .screen-chat .message-avatar,
 .screen-chat .avatar-img {
