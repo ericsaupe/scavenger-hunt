@@ -243,7 +243,7 @@ class Hunt < ApplicationRecord
   end
 
   def recent_messages(before: nil)
-    scope = messages.includes(:team).order(id: :desc)
+    scope = messages.with_attached_media.includes(:team, playback_attachment: :blob).order(id: :desc)
     scope = scope.where(id: ...before) if before
     scope.limit(Message::PAGE_SIZE).to_a.reverse
   end
@@ -253,7 +253,7 @@ class Hunt < ApplicationRecord
   end
 
   def screen_chat_messages
-    scope = messages.visible.includes(:team)
+    scope = messages.visible.with_attached_media.includes(:team, playback_attachment: :blob)
     scope = scope.announcements if screen_chat_announcements?
     scope.order(id: :desc).limit(SCREEN_CHAT_LIMIT).to_a.reverse
   end

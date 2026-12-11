@@ -322,6 +322,37 @@ RSpec.describe "Messages" do
     end
   end
 
+  describe "GET /messages with photos and videos", :test_queue_adapter do
+    def queries_for(path, headers)
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get(path, headers:) }
+      count
+    end
+
+    def add_media(pairs)
+      pairs.times do
+        create(:message, :with_photo, hunt:)
+        video = create(:message, :with_video, hunt:)
+        video.playback.attach(io: Rails.root.join("spec/fixtures/video.mp4").open, filename: "playback.mp4", content_type: "video/mp4")
+      end
+    end
+
+    it "loads the chat with the same number of queries however many media messages there are" do
+      path = "/scavenger_hunts/#{hunt.code}/messages"
+      headers = {"Turbo-Frame" => "chat_box_#{hunt.id}"}
+      add_media(1)
+      get(path, headers:)
+      few = queries_for(path, headers)
+
+      add_media(2)
+      many = queries_for(path, headers)
+
+      expect(response.body.scan('data-testid="chat-media"').size).to eq(6)
+      expect(many).to eq(few)
+    end
+  end
+
   describe "GET /teams/:id" do
     it "shows the chat with the latest announcement pinned and on the 'From the organizer' card" do
       create(:message, hunt:, organizer: true, announcement: true, content: "Old news")

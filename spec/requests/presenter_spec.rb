@@ -239,6 +239,26 @@ RSpec.describe "Presenter" do
         expect(response.body).not_to include("Hello from the floor")
       end
 
+      it "renders the chat column with the same number of queries however many media messages there are", :test_queue_adapter do
+        add_media = ->(pairs) do
+          pairs.times do
+            create(:message, :with_photo, hunt:)
+            video = create(:message, :with_video, hunt:)
+            video.playback.attach(io: Rails.root.join("spec/fixtures/video.mp4").open, filename: "playback.mp4", content_type: "video/mp4")
+          end
+        end
+        path = "/scavenger_hunts/#{hunt.code}/presenter?screen=big"
+        add_media.call(1)
+        get path
+        few = queries_for(path)
+
+        add_media.call(2)
+        many = queries_for(path)
+
+        expect(response.body.scan('data-testid="chat-media"').size).to eq(6)
+        expect(many).to eq(few)
+      end
+
       it "keeps the most recent eight" do
         create_list(:message, 10, hunt:, content: "Filler")
         first_filler = hunt.messages.where(content: "Filler").order(:id).first
