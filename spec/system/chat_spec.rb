@@ -571,6 +571,23 @@ RSpec.describe "Party chat" do
       expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
     end
 
+    it "wraps a long caption to the photo's width instead of widening the bubble" do
+      create(:message, :with_photo, hunt:, content: "Snow angel for the bonus round! Sidewalk edition and a very long caption to wrap")
+      emulate_viewport(390, 844)
+      visit checklist_path(team)
+      open_chat_when_connected
+      expect(page).to have_css("[data-testid='chat-media']")
+
+      widths = page.evaluate_script(<<~JS)
+        (() => {
+          const bubble = document.querySelector("[data-testid='chat-message'] .message-bubble")
+          const media = bubble.querySelector("[data-testid='chat-media']")
+          return {bubble: bubble.getBoundingClientRect().width, media: media.getBoundingClientRect().width}
+        })()
+      JS
+      expect(widths["bubble"]).to be <= widths["media"] + 8 + 1
+    end
+
     it "closes the viewer with its close button" do
       create(:message, :with_photo, hunt:)
       visit checklist_path(team)

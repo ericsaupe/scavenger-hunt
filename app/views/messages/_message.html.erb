@@ -20,7 +20,7 @@
       <time datetime="<%= message.created_at.iso8601 %>" data-chat-time><%= message.created_at.strftime("%-l:%M") %></time>
     </p>
     <% with_media = !message.removed? && message.media? %>
-    <%= tag.div class: ["message-bubble", ("p-1" if with_media)] do %>
+    <%= tag.div class: ["message-bubble", ("w-fit p-1" if with_media)] do %>
       <% if message.removed? %>
         Message removed
       <% else %>
@@ -28,7 +28,7 @@
           <%= render partial: "messages/media", locals: {message:, size: media_size} %>
         <% end %>
         <% if message.content.present? %>
-          <%= tag.p message.content, class: ("px-2.5 pb-1.5 pt-1.5" if with_media) %>
+          <%= tag.p message.content, class: ("w-0 min-w-full px-2.5 pb-1.5 pt-1.5" if with_media) %>
         <% end %>
       <% end %>
     <% end %>
