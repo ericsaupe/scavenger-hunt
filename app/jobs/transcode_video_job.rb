@@ -3,7 +3,7 @@
 class TranscodeVideoJob < ApplicationJob
   include GoodJob::ActiveJobExtensions::Concurrency
 
-  TOO_LONG = "Videos must be #{Submission::MAX_VIDEO_SECONDS} seconds or shorter. Try a shorter clip."
+  TOO_LONG = "Videos must be #{PlayableMedia::MAX_VIDEO_SECONDS} seconds or shorter. Try a shorter clip."
   INCOMPLETE = "The video didn't upload completely. Please try again."
 
   queue_as :default
@@ -11,56 +11,54 @@ class TranscodeVideoJob < ApplicationJob
   good_job_concurrency_rule(label: "transcode_video", apply_label: true, perform_limit: 1)
   retry_on GoodJob::ActiveJobExtensions::Concurrency::ConcurrencyExceededError, attempts: Float::INFINITY, wait: 5.seconds
 
-  def perform(submission)
-    return unless Submission.video_transcoding? && submission.video? && !submission.playback.attached?
+  def perform(record)
+    return unless record.class.video_transcoding? && record.video? && !record.playback.attached?
 
-    source = submission.photo.blob
+    source = record.media_attachment.blob
     source.analyze
     probed_duration = source.metadata[:duration]
-    return refuse(submission, source, TOO_LONG) if probed_duration.to_f > Submission::MAX_VIDEO_SECONDS
+    return refuse(record, source, TOO_LONG) if probed_duration.to_f > PlayableMedia::MAX_VIDEO_SECONDS
 
-    Submission::POSTER_SIZES.each_key { |size| submission.poster(size).processed }
+    PlayableMedia::POSTER_SIZES.each_key { |size| record.poster(size).processed }
     source.open do |original|
       Dir.mktmpdir("transcode") do |dir|
         playback = VideoTranscoder.transcode(original.path, File.join(dir, "playback.mp4"))
-        return refuse(submission, source, TOO_LONG) if probed_duration.nil? && too_long?(playback)
+        return refuse(record, source, TOO_LONG) if probed_duration.nil? && too_long?(playback)
 
         File.open(playback, "rb") do |io|
-          submission.with_lock do
-            submission.playback.attach(io:, filename: "playback.mp4", content_type: "video/mp4", identify: false) if submission.photo.blob == source
+          record.with_lock do
+            record.playback.attach(io:, filename: "playback.mp4", content_type: "video/mp4", identify: false) if record.media_attachment.blob == source
           end
         end
       end
     end
   rescue ActiveStorage::IntegrityError
-    refuse(submission, source, INCOMPLETE)
+    refuse(record, source, INCOMPLETE)
   rescue => error
-    Rails.error.report(error, handled: true, context: {submission_id: submission.id})
-    give_up(submission, source)
+    Rails.error.report(error, handled: true, context: {record: record.to_global_id.to_s})
+    give_up(record, source)
   end
 
   private
 
   def too_long?(playback)
-    VideoTranscoder.duration(playback).to_f > Submission::MAX_VIDEO_SECONDS + 0.1
+    VideoTranscoder.duration(playback).to_f > PlayableMedia::MAX_VIDEO_SECONDS + 0.1
   end
 
-  def refuse(submission, source, message)
-    refused = submission.with_lock do
-      next false unless submission.photo.blob == source
+  def refuse(record, source, message)
+    refused = record.with_lock do
+      next false unless record.media_attachment.blob == source
 
-      submission.photo.purge
+      record.media_attachment.purge
       true
     end
     return unless refused
 
-    LeadChangeJob.perform_later(submission.hunt)
-    Turbo::StreamsChannel.broadcast_append_to("submissions_#{submission.team_id}",
-      target: "flash", partial: "banners/banner", locals: {message:})
+    record.media_refused(message)
   end
 
-  def give_up(submission, source)
+  def give_up(record, source)
     source.update!(metadata: source.metadata.merge(playback_failed: true))
-    submission.touch if submission.photo.blob == source
+    record.touch if record.media_attachment.blob == source
   end
 end

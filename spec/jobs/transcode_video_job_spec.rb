@@ -62,7 +62,7 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
 
     described_class.perform_now(submission)
 
-    expect(Rails.error).to have_received(:report).with(an_instance_of(VideoTranscoder::Error), handled: true, context: {submission_id: submission.id})
+    expect(Rails.error).to have_received(:report).with(an_instance_of(VideoTranscoder::Error), handled: true, context: {record: submission.to_global_id.to_s})
     expect(submission.reload.playback).not_to be_attached
     expect(submission.media_url).to eq(rails_blob_path(submission.photo))
     expect(submission.poster_url).to be_nil
