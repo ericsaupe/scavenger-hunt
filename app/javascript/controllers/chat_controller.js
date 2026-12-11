@@ -131,8 +131,8 @@ export default class extends Controller {
 
   keydown(event) {
     if (!this.open) return
+    if (document.querySelector("[data-testid='media-viewer'][open]")) return
     if (event.key === "Escape") {
-      if (document.querySelector("[data-testid='media-viewer'][open]")) return
       event.preventDefault()
       this.close()
     } else if (event.key === "Tab") {

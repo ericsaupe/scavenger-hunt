@@ -562,14 +562,27 @@ RSpec.describe "Party chat" do
       expect(page).to have_css("[data-testid='media-viewer'][open] video[src*='/rails/active_storage/']")
     end
 
+    it "keeps keyboard focus inside the viewer so its video controls are reachable" do
+      message = create(:message, :with_video, hunt:)
+      TranscodeVideoJob.perform_now(message)
+      visit checklist_path(team)
+      open_chat_when_connected
+      find("[data-testid='chat-media']").click
+      expect(page).to have_css("[data-testid='media-viewer'][open] video")
+      find("[data-testid='media-viewer-close']").send_keys(:tab)
+      expect(page.evaluate_script("document.activeElement.closest('[data-testid=media-viewer]') !== null")).to be(true)
+      expect(page.evaluate_script("document.activeElement.tagName")).to eq("VIDEO")
+    end
+
     it "shows a processing tile until the video can play, then the poster" do
       allow(TranscodeVideoJob).to receive(:perform_later)
       message = create(:message, :with_video, hunt:)
       visit checklist_path(team)
       open_chat_when_connected
-      expect(page).to have_css("[data-testid='chat-media']", text: "Processing video")
+      expect(page).to have_css("[data-testid='chat-media-processing']", text: "Processing video")
+      expect(page).to have_no_css("button[data-testid='chat-media']")
       TranscodeVideoJob.perform_now(message)
-      expect(page).to have_css("[data-testid='chat-media'] img")
+      expect(page).to have_css("button[data-testid='chat-media'] img")
       expect(page).to have_no_text("Processing video")
     end
   end
