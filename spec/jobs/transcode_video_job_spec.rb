@@ -55,6 +55,16 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
     expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with("submissions_#{submission.team_id}", hash_including(target: submission)).at_least(:once)
   end
 
+  it "broadcasts the chat bubble again once a message video can play" do
+    message = create(:message, :with_video)
+    allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+
+    described_class.perform_now(message)
+
+    expect(message.reload.playback).to be_attached
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(message.hunt.chat_stream, hash_including(target: message)).at_least(:once)
+  end
+
   it "reports a failed conversion, leaves the original in use and stops the row saying processing" do
     ENV["FAKE_FFMPEG_FAIL"] = "1"
     allow(Rails.error).to receive(:report)

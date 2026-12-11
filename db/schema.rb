@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -237,7 +237,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   create_table "messages", force: :cascade do |t|
     t.bigint "hunt_id", null: false
     t.string "user_id", null: false
-    t.string "content", null: false
+    t.string "content"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "sender_name", limit: 40

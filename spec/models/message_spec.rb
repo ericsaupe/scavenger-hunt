@@ -60,4 +60,51 @@ RSpec.describe Message, :test_queue_adapter do
     expect(message.own?("someone else")).to be(false)
     expect(message.own?(nil)).to be(false)
   end
+
+  it "is valid with media and no text" do
+    expect(build(:message, :with_photo, hunt:, content: nil)).to be_valid
+  end
+
+  it "needs text or media" do
+    message = build(:message, hunt:, content: "")
+    expect(message).not_to be_valid
+    expect(message.errors[:base]).to include("Write a message or add a photo or video")
+  end
+
+  it "refuses an SVG" do
+    message = build(:message, hunt:, content: nil)
+    message.media.attach(io: Rails.root.join("spec/fixtures/avatar.svg").open, filename: "a.svg", content_type: "image/svg+xml")
+    expect(message).not_to be_valid
+  end
+
+  it "refuses a video over the size limit" do
+    message = build(:message, :with_video, hunt:)
+    allow(message.media).to receive(:byte_size).and_return(PlayableMedia::MAX_VIDEO_BYTES + 1)
+    expect(message).not_to be_valid
+  end
+
+  it "drops a refused video and removes a message that had no caption" do
+    message = create(:message, :with_video, hunt:, content: nil)
+    message.media.purge
+    message.media_refused("too long")
+    expect(message.reload).to be_removed
+  end
+
+  it "keeps a refused video's caption standing alone" do
+    message = create(:message, :with_video, hunt:)
+    message.media.purge
+    allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+
+    message.media_refused("too long")
+
+    expect(message.reload).not_to be_removed
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(hunt.chat_stream, hash_including(target: message))
+  end
+
+  it "is not media? once removed" do
+    message = create(:message, :with_photo, hunt:)
+    expect(message.media?).to be(true)
+    message.remove!
+    expect(message.media?).to be(false)
+  end
 end

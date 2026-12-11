@@ -36,20 +36,20 @@ module PlayableMedia
     end
   end
 
-  def media_attachment
+  def playable_attachment
     public_send(media_attachment_name)
   end
 
   def image?
-    !!media_attachment&.blob&.content_type&.include?("image")
+    !!playable_attachment&.blob&.content_type&.include?("image")
   end
 
   def video?
-    !!media_attachment&.blob&.content_type&.include?("video")
+    !!playable_attachment&.blob&.content_type&.include?("video")
   end
 
   def processing_video?
-    self.class.video_transcoding? && video? && !playback.attached? && !media_attachment.blob.metadata[:playback_failed]
+    self.class.video_transcoding? && video? && !playback.attached? && !playable_attachment.blob.metadata[:playback_failed]
   end
 
   def large_variant_url
@@ -61,15 +61,15 @@ module PlayableMedia
   end
 
   def variant_url(size)
-    return nil unless media_attachment.attached?
+    return nil unless playable_attachment.attached?
     return media_url if video?
-    return PLACEHOLDER_IMAGE unless media_attachment.variable?
+    return PLACEHOLDER_IMAGE unless playable_attachment.variable?
 
-    media_routes.rails_representation_path(media_attachment.variant(size), only_path: true)
+    media_routes.rails_representation_path(playable_attachment.variant(size), only_path: true)
   end
 
   def media_aspect_ratio
-    metadata = media_attachment.attached? ? media_attachment.blob.metadata : {}
+    metadata = playable_attachment.attached? ? playable_attachment.blob.metadata : {}
     width, height = metadata.values_at("width", "height")
     return "#{width.to_f} / #{height.to_f}" if width.to_f.positive? && height.to_f.positive?
 
@@ -77,17 +77,17 @@ module PlayableMedia
   end
 
   def media_url
-    return nil unless media_attachment.attached?
+    return nil unless playable_attachment.attached?
 
-    media_routes.rails_blob_path(playback_ready? ? playback : media_attachment, only_path: true)
+    media_routes.rails_blob_path(playback_ready? ? playback : playable_attachment, only_path: true)
   end
 
   def poster(size)
-    media_attachment.preview(resize_to_limit: POSTER_SIZES.fetch(size))
+    playable_attachment.preview(resize_to_limit: POSTER_SIZES.fetch(size))
   end
 
   def poster_url(size = :large)
-    return nil unless video? && playback_ready? && media_attachment.previewable?
+    return nil unless video? && playback_ready? && playable_attachment.previewable?
 
     media_routes.rails_representation_path(poster(size), only_path: true)
   end
@@ -116,12 +116,12 @@ module PlayableMedia
   end
 
   def media_within_limits
-    media_attachment.blob.identify if media_attachment.blob && !media_attachment.blob.identified?
+    playable_attachment.blob.identify if playable_attachment.blob && !playable_attachment.blob.identified?
     if video?
-      errors.add(media_attachment_name, "Videos must be #{MAX_VIDEO_BYTES / 1.megabyte} MB or smaller") if media_attachment.byte_size > MAX_VIDEO_BYTES
+      errors.add(media_attachment_name, "Videos must be #{MAX_VIDEO_BYTES / 1.megabyte} MB or smaller") if playable_attachment.byte_size > MAX_VIDEO_BYTES
     elsif !image?
       errors.add(media_attachment_name, "Only photos and videos can be uploaded")
-    elsif !media_attachment.variable?
+    elsif !playable_attachment.variable?
       errors.add(media_attachment_name, "That image type can't be used. Take a photo instead")
     end
   end

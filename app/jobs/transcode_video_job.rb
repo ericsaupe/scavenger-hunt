@@ -14,7 +14,7 @@ class TranscodeVideoJob < ApplicationJob
   def perform(record)
     return unless record.class.video_transcoding? && record.video? && !record.playback.attached?
 
-    source = record.media_attachment.blob
+    source = record.playable_attachment.blob
     source.analyze
     probed_duration = source.metadata[:duration]
     return refuse(record, source, TOO_LONG) if probed_duration.to_f > PlayableMedia::MAX_VIDEO_SECONDS
@@ -27,7 +27,7 @@ class TranscodeVideoJob < ApplicationJob
 
         File.open(playback, "rb") do |io|
           record.with_lock do
-            record.playback.attach(io:, filename: "playback.mp4", content_type: "video/mp4", identify: false) if record.media_attachment.blob == source
+            record.playback.attach(io:, filename: "playback.mp4", content_type: "video/mp4", identify: false) if record.playable_attachment.blob == source
           end
         end
       end
@@ -47,9 +47,9 @@ class TranscodeVideoJob < ApplicationJob
 
   def refuse(record, source, message)
     refused = record.with_lock do
-      next false unless record.media_attachment.blob == source
+      next false unless record.playable_attachment.blob == source
 
-      record.media_attachment.purge
+      record.playable_attachment.purge
       true
     end
     return unless refused
@@ -59,6 +59,6 @@ class TranscodeVideoJob < ApplicationJob
 
   def give_up(record, source)
     source.update!(metadata: source.metadata.merge(playback_failed: true))
-    record.touch if record.media_attachment.blob == source
+    record.touch if record.playable_attachment.blob == source
   end
 end
