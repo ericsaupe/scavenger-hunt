@@ -216,6 +216,54 @@ RSpec.describe TranscodeVideoJob, :test_queue_adapter do
     expect(photo.reload.playback).not_to be_attached
   end
 
+  describe "sharing the conversion slot with chat videos" do
+    def waiting_transcode(priority)
+      GoodJob::Job.create!(active_job_id: SecureRandom.uuid, job_class: described_class.name, queue_name: "default", priority:, labels: ["transcode_video"], scheduled_at: 5.seconds.from_now)
+    end
+
+    def perform_on_worker(record)
+      job = described_class.new(record)
+      allow(GoodJob::CurrentThread).to receive(:active_job_id).and_return(job.job_id)
+      job.perform_now
+    end
+
+    it "queues a chat video behind the team's photos and videos" do
+      expect { create(:message, :with_video) }.to have_enqueued_job(described_class).at_priority(described_class::CHAT_PRIORITY)
+      expect(described_class::CHAT_PRIORITY).to be > GoodJob::Job::DEFAULT_PRIORITY
+
+      submission
+      transcode = enqueued_jobs.find { it[:job] == described_class && it[:args] == [{"_aj_globalid" => submission.to_global_id.to_s}] }
+      expect(transcode).to include(priority: nil)
+    end
+
+    it "waits while a team's video is waiting for the slot, and keeps its place behind it" do
+      message = create(:message, :with_video)
+      waiting_transcode(GoodJob::Job::DEFAULT_PRIORITY)
+
+      expect { perform_on_worker(message) }.to have_enqueued_job(described_class).with(message).at_priority(described_class::CHAT_PRIORITY)
+
+      expect(ffmpeg_calls).to be_empty
+      expect(message.reload.playback).not_to be_attached
+    end
+
+    it "converts a chat video when no team video is waiting" do
+      message = create(:message, :with_video)
+      waiting_transcode(described_class::CHAT_PRIORITY)
+
+      perform_on_worker(message)
+
+      expect(message.reload.playback).to be_attached
+    end
+
+    it "never holds a team's video back for a chat video" do
+      waiting_transcode(described_class::CHAT_PRIORITY)
+
+      perform_on_worker(submission)
+
+      expect(submission.reload.playback).to be_attached
+    end
+  end
+
   it "runs one conversion at a time on the worker" do
     expect(described_class.good_job_concurrency_rules).to contain_exactly(have_attributes(label: "transcode_video", apply_label: true, perform_limit: 1))
   end

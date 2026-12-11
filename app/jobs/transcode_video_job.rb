@@ -5,11 +5,14 @@ class TranscodeVideoJob < ApplicationJob
 
   TOO_LONG = "Videos must be #{PlayableMedia::MAX_VIDEO_SECONDS} seconds or shorter. Try a shorter clip."
   INCOMPLETE = "The video didn't upload completely. Please try again."
+  CHAT_PRIORITY = 10
 
   queue_as :default
+  queue_with_priority { CHAT_PRIORITY if arguments.first.is_a?(Message) }
   discard_on ActiveJob::DeserializationError
   good_job_concurrency_rule(label: "transcode_video", apply_label: true, perform_limit: 1)
   retry_on GoodJob::ActiveJobExtensions::Concurrency::ConcurrencyExceededError, attempts: Float::INFINITY, wait: 5.seconds
+  before_perform :yield_to_higher_priority_transcodes, prepend: true
 
   def perform(record)
     return unless record.class.video_transcoding? && record.video? && !record.playback.attached?
@@ -43,6 +46,15 @@ class TranscodeVideoJob < ApplicationJob
   end
 
   private
+
+  # GoodJob hands a freed slot to the longest-waiting job, not the highest priority one,
+  # so a chat video steps aside while any team video is still waiting.
+  def yield_to_higher_priority_transcodes
+    return unless GoodJob::CurrentThread.active_job_id == job_id
+
+    waiting = GoodJob::Job.labeled("transcode_video").where(finished_at: nil, priority: ...priority.to_i)
+    raise GoodJob::ActiveJobExtensions::Concurrency::ConcurrencyExceededError if waiting.exists?
+  end
 
   def too_long?(playback)
     VideoTranscoder.duration(playback).to_f > PlayableMedia::MAX_VIDEO_SECONDS + 0.1
