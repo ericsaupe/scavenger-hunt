@@ -73,14 +73,15 @@
 <% content_for :bottom_bar do %>
   <div class="bottom-bar">
     <div class="page flex items-center gap-3 pt-3">
-      <%= button_tag type: :submit, form: "team_form", class: "btn btn-primary btn-lg grow" do %>
+      <%= button_tag type: :submit, form: "team_form", class: "btn btn-primary btn-lg max-[359px]:btn-md min-w-0 grow px-4" do %>
         Join the hunt
         <%= icon :chevron_right, class: "size-5" %>
       <% end %>
       <% if !@hunt.timer? || @hunt.ended? || @hunt.reopened? %>
-        <%= link_to hunt_results_path(@hunt.code), class: "btn btn-lg btn-outline" do %>
+        <%= link_to hunt_results_path(@hunt.code), class: "btn btn-lg max-[359px]:btn-md btn-outline shrink-0 px-4" do %>
           <%= icon :trophy, class: "size-5" %>
-          View results
+          <span class="max-[399px]:hidden">View results</span>
+          <span class="min-[400px]:hidden">Results</span>
         <% end %>
       <% end %>
     </div>
