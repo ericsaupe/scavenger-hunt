@@ -69,7 +69,7 @@ class Presentation
   def upcoming(limit: 6, from: current_key)
     return [] if empty?
 
-    keys[position(from), limit].map { |key| slide(key) }
+    slides(keys[position(from), limit])
   end
 
   def item_cards
@@ -115,14 +115,23 @@ class Presentation
   end
 
   def slide(key)
-    return nil unless include?(key)
+    slides([key]).first if include?(key)
+  end
 
-    kind, id = key.split(":")
-    case kind
-    when "submission" then PhotoSlide.new(self, key, submissions.find(id))
-    when "item" then TitleCard.new(self, key, hunt.items.find(id))
-    when BONUS then Bonus.new(self, key)
-    when FINALE then Finale.new(self, key)
+  def slides(slide_keys)
+    submission_ids = ids_for(slide_keys, "submission")
+    item_ids = ids_for(slide_keys, "item")
+    loaded_submissions = submission_ids.empty? ? {} : submissions.where(id: submission_ids).index_by(&:id)
+    items = item_ids.empty? ? {} : hunt.items.where(id: item_ids).index_by(&:id)
+
+    slide_keys.map do |key|
+      kind, id = key.split(":")
+      case kind
+      when "submission" then PhotoSlide.new(self, key, loaded_submissions.fetch(id.to_i))
+      when "item" then TitleCard.new(self, key, items.fetch(id.to_i))
+      when BONUS then Bonus.new(self, key)
+      when FINALE then Finale.new(self, key)
+      end
     end
   end
 
@@ -142,6 +151,11 @@ class Presentation
 
   def found
     @found ||= hunt.submissions.found.order(:item_id, :team_id).pluck(:id, :item_id)
+  end
+
+  def ids_for(slide_keys, kind)
+    prefix = "#{kind}:"
+    slide_keys.filter_map { |key| key.delete_prefix(prefix).to_i if key.start_with?(prefix) }
   end
 
   class Slide

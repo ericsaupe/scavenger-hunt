@@ -4,11 +4,17 @@ class ApplicationController < ActionController::Base
   include ActiveStorage::SetCurrent
   include ChatIdentity
 
+  CHAT_FLAGS = %i[chat chat_media video_transcoding].freeze
+
   before_action :set_user_id
 
   helper_method :current_push_subscription
 
   private
+
+  def preload_chat_flags
+    Flipper.preload(CHAT_FLAGS)
+  end
 
   def current_push_subscription
     return unless @hunt&.persisted?

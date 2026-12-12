@@ -5,6 +5,7 @@ class PresentationsController < ApplicationController
 
   before_action :set_hunt
   before_action :require_remote, except: :claim
+  before_action :preload_chat_flags, only: :remote
 
   def remote
     @presentation = @hunt.presentation
