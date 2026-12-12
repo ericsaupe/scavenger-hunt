@@ -1,10 +1,12 @@
 <div id="organizer_card_<%= hunt.id %>" data-testid="organizer-card">
   <% if message %>
-    <div class="page mt-5">
-      <div class="rounded-2xl bg-neutral px-4 py-3 text-neutral-content">
-        <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-marigold"><%= icon :megaphone, class: "size-4" %>From the organizer</p>
-        <p class="mt-1 text-[15px] leading-snug"><%= message.preview_text %></p>
-        <p class="mt-1 text-xs text-neutral-content/70"><%= message.sender_name %>, <time datetime="<%= message.created_at.iso8601 %>" data-chat-time><%= message.created_at.strftime("%-l:%M") %></time></p>
+    <div class="border-t border-neutral bg-neutral text-neutral-content">
+      <div class="page flex items-start gap-2.5 py-2">
+        <%= icon :megaphone, class: "mt-0.5 size-4 shrink-0 text-marigold" %>
+        <div class="min-w-0 grow">
+          <p class="line-clamp-2 text-sm leading-snug"><%= message.preview_text %></p>
+          <p class="mt-0.5 text-[11px] text-neutral-content/70">From the organizer · <%= message.sender_name %>, <time datetime="<%= message.created_at.iso8601 %>" data-chat-time><%= message.created_at.strftime("%-l:%M") %></time></p>
+        </div>
       </div>
     </div>
   <% end %>
