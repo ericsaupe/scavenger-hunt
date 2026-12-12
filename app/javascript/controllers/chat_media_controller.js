@@ -67,7 +67,33 @@ export default class extends Controller {
     this.ready()
   }
 
+  get captureSheet() {
+    return this.element.closest("[data-controller~=chat]")?.querySelector("[data-chat-target~=captureSheet]")
+  }
+
   pick() {
+    const sheet = this.captureSheet
+    if (!sheet) {
+      this.openPicker()
+    } else if (!sheet.open) {
+      sheet.showModal()
+    }
+  }
+
+  capture(event) {
+    const { accept, capture } = event.currentTarget.dataset
+    const field = this.fieldTarget
+    this.captureSheet?.close()
+    field.accept = accept
+    if (capture) {
+      field.setAttribute("capture", capture)
+    } else {
+      field.removeAttribute("capture")
+    }
+    this.openPicker()
+  }
+
+  openPicker() {
     this.element.setAttribute("data-capturing", "")
     window.addEventListener("focus", this.onReturn, { once: true })
     this.fieldTarget.click()
