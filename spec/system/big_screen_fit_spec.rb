@@ -112,17 +112,23 @@ RSpec.describe "Big screen fit" do
     expect(portrait["height"]).to be > 0.9 * portrait["room"]
   end
 
-  it "keeps portrait media full size when a long item name wraps beside the chat column" do
-    Flipper.enable(:chat)
-    hunt.update!(screen_chat: "all")
+  it "keeps portrait media full size when a long item name wraps, with or without the chat column" do
     hunt.items.second.update!(name: %(Find a non-teammate who can name each of "The 12 Days of Christmas"))
 
-    portrait = present(@portrait, 1280, 720)
-    expect(portrait["width"].to_f / portrait["height"]).to be_within(0.02).of(portrait["natural"])
-    expect(portrait["right"]).to be <= portrait["chatLeft"]
-    expect(portrait["bottom"]).to be <= portrait["barTop"]
-    expect(portrait["scrollable"]).to be(false)
-    expect(portrait["height"]).to be > 0.4 * 720
+    alone = present(@portrait, 1280, 720)
+    expect(alone["width"].to_f / alone["height"]).to be_within(0.02).of(alone["natural"])
+    expect(alone["bottom"]).to be <= alone["barTop"]
+    expect(alone["scrollable"]).to be(false)
+    expect(alone["height"]).to be > 0.4 * 720
+
+    Flipper.enable(:chat)
+    hunt.update!(screen_chat: "all")
+    beside_chat = present(@portrait, 1280, 720)
+    expect(beside_chat["width"].to_f / beside_chat["height"]).to be_within(0.02).of(beside_chat["natural"])
+    expect(beside_chat["right"]).to be <= beside_chat["chatLeft"]
+    expect(beside_chat["bottom"]).to be <= beside_chat["barTop"]
+    expect(beside_chat["scrollable"]).to be(false)
+    expect(beside_chat["height"]).to be > 0.4 * 720
   end
 
   it "leaves the watcher's phone and the remote preview on the fixed-size print" do
