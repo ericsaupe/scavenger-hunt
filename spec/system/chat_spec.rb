@@ -648,6 +648,69 @@ RSpec.describe "Party chat" do
         expect(page).to have_css("[data-testid='chat-media-preview']", text: "Photo ready")
       end
 
+      def record_picker_opens
+        page.execute_script("HTMLInputElement.prototype.click = function () { window.clickedField = this.id }")
+      end
+
+      def choose_from_sheet(choice)
+        page.execute_script("window.clickedField = null")
+        find("[data-testid='chat-attach']").click
+        within("[data-testid='chat-capture-sheet'][open]") { click_on choice }
+        expect(page).to have_no_css("[data-testid='chat-capture-sheet'][open]")
+        expect(page.evaluate_script("window.clickedField")).to eq("chat-media-field")
+        expect(page).to have_css("form[data-capturing] #chat-media-field", visible: :all)
+      end
+
+      it "offers the camera for a photo, the camera for a video, or the saved photos from the attach button" do
+        open_composer
+        record_picker_opens
+        find("[data-testid='chat-attach']").click
+
+        sheet = find("[data-testid='chat-capture-sheet'][open]")
+        expect(sheet).to have_text("Party chat")
+        expect(sheet).to have_css("h3", text: "Add a photo or video")
+        expect(sheet).to have_button("Take a photo")
+        expect(sheet).to have_button("Record a video")
+        expect(sheet).to have_button("Choose from your photos")
+        expect(sheet).to have_text("One photo or video per message. Videos up to #{PlayableMedia::MAX_VIDEO_SECONDS} seconds.")
+        expect(page.evaluate_script("window.clickedField")).to be_nil
+        sheet.send_keys(:escape)
+        expect(page).to have_no_css("[data-testid='chat-capture-sheet'][open]")
+
+        choose_from_sheet("Take a photo")
+        expect(page).to have_css("#chat-media-field[accept='image/*'][capture='environment']", visible: :all)
+
+        choose_from_sheet("Record a video")
+        expect(page).to have_css("#chat-media-field[accept='video/*'][capture='environment']", visible: :all)
+
+        choose_from_sheet("Choose from your photos")
+        field = find("#chat-media-field", visible: :all)
+        expect(field[:accept]).to eq(PlayableMedia::LIBRARY_TYPES.join(","))
+        expect(field[:capture]).to be_nil
+        expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+
+        attach_photo
+        click_on "Send"
+        expect(page).to have_css("[data-testid='chat-message'][data-own] button[data-testid='chat-media'] img")
+        expect(hunt.messages.sole.media).to be_attached
+      end
+
+      it "closes the capture sheet on Escape or a backdrop tap and keeps the chat open" do
+        open_composer
+        find("[data-testid='chat-attach']").click
+        expect(page).to have_css("[data-testid='chat-capture-sheet'][open]")
+        page.send_keys(:escape)
+        expect(page).to have_no_css("[data-testid='chat-capture-sheet'][open]")
+        expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+
+        find("[data-testid='chat-attach']").click
+        expect(page).to have_css("[data-testid='chat-capture-sheet'][open]")
+        page.driver.browser.action.move_to_location(5, 5).click.perform
+        expect(page).to have_no_css("[data-testid='chat-capture-sheet'][open]")
+        expect(page).to have_css("[data-testid='chat-sheet'].modal-open")
+        expect(page).to have_no_css("form[data-capturing]", visible: :all)
+      end
+
       it "sends a photo with a caption" do
         open_composer
         expect(page).to have_field("message_content", placeholder: "Message everyone")

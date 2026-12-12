@@ -5,7 +5,7 @@ const SEND_FAILED = "Couldn't send. Tap send to try again."
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])"
 
 export default class extends Controller {
-  static targets = ["pill", "sheet", "box", "badge", "scroller", "frame", "form", "input", "counter", "nameForm", "nameInput", "announcement", "announcementToggle"]
+  static targets = ["pill", "sheet", "box", "badge", "scroller", "frame", "form", "input", "counter", "nameForm", "nameInput", "announcement", "announcementToggle", "captureSheet"]
   static values = { huntId: Number, viewer: String, url: String, max: Number }
 
   connect() {
@@ -137,6 +137,7 @@ export default class extends Controller {
   keydown(event) {
     if (!this.open) return
     if (document.querySelector("[data-testid='media-viewer'][open]")) return
+    if (this.hasCaptureSheetTarget && this.captureSheetTarget.open) return
     if (event.key === "Escape") {
       event.preventDefault()
       this.close()
@@ -237,6 +238,15 @@ export default class extends Controller {
   get media() {
     if (!this.hasFormTarget) return null
     return this.application.getControllerForElementAndIdentifier(this.formTarget, "chat-media")
+  }
+
+  capture(event) {
+    const media = this.media
+    if (media) {
+      media.capture(event)
+    } else {
+      this.captureSheetTarget.close()
+    }
   }
 
   snapshotComposer() {
