@@ -199,7 +199,7 @@ RSpec.describe "Party chat" do
     using_session(:other) do
       visit checklist_path(other_team)
       expect(page).to have_css("[data-testid='organizer-card']", text: /from the organizer/i)
-      expect(page).to have_css("[data-testid='organizer-card']", text: "Pizza at 7 by the gazebo")
+      expect(page).to have_css("[data-sticky-header] [data-testid='organizer-card']", text: "Pizza at 7 by the gazebo")
       expect(page).not_to have_css("[data-testid='organizer-card']", text: "Hi all")
       expect(page).to have_css("[data-testid='chat-unread']", text: "3")
       expect(page).not_to have_css("[data-testid='chat-announcement-toggle']")
