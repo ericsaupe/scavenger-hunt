@@ -324,6 +324,28 @@ RSpec.describe "Presentations" do
   end
 
   describe "GET /presenter/remote" do
+    def queries_for(path)
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get path }
+      count
+    end
+
+    it "loads the up next list with the same number of queries however many photos and items it holds" do
+      path = "/scavenger_hunts/#{hunt.code}/presenter/remote"
+      hunt.update!(presentation_slide: "item:#{items.second.id}")
+      get path
+      few = queries_for(path)
+      expect(response.body).not_to include(%(data-slide="submission:#{first.id}"))
+      expect(response.body).to include(%(data-slide="submission:#{second.id}"), %(data-slide="item:#{items.third.id}"))
+
+      hunt.update!(presentation_slide: "item:#{items.first.id}")
+      many = queries_for(path)
+
+      expect(response.body).to include(%(data-slide="submission:#{first.id}"), %(data-slide="item:#{items.second.id}"), %(data-slide="submission:#{third.id}"))
+      expect(many).to eq(few)
+    end
+
     it "shows the spotlight bar while a chat photo is on the big screen" do
       Flipper.enable(:chat)
       Flipper.enable(:chat_media)

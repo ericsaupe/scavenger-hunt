@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TeamsController < ApplicationController
+  before_action :preload_chat_flags, only: :show
+
   def show
     @hunt = Hunt.includes(categories: :items).find_by!(code: params[:hunt_code].upcase)
     @team = @hunt.teams.find(params[:id])

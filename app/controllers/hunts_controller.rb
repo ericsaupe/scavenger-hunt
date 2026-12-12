@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class HuntsController < ApplicationController
+  before_action :preload_chat_flags, only: %i[show presenter]
   caches_action :index, expires_in: 1.day
 
   def index

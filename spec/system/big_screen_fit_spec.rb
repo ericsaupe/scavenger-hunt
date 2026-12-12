@@ -112,6 +112,19 @@ RSpec.describe "Big screen fit" do
     expect(portrait["height"]).to be > 0.9 * portrait["room"]
   end
 
+  it "keeps portrait media full size when a long item name wraps beside the chat column" do
+    Flipper.enable(:chat)
+    hunt.update!(screen_chat: "all")
+    hunt.items.second.update!(name: %(Find a non-teammate who can name each of "The 12 Days of Christmas"))
+
+    portrait = present(@portrait, 1280, 720)
+    expect(portrait["width"].to_f / portrait["height"]).to be_within(0.02).of(portrait["natural"])
+    expect(portrait["right"]).to be <= portrait["chatLeft"]
+    expect(portrait["bottom"]).to be <= portrait["barTop"]
+    expect(portrait["scrollable"]).to be(false)
+    expect(portrait["height"]).to be > 0.4 * 720
+  end
+
   it "leaves the watcher's phone and the remote preview on the fixed-size print" do
     hunt.update!(presentation_slide: "submission:#{@landscape.id}")
     emulate_viewport(390, 844)
